@@ -2755,6 +2755,7 @@ function anlKlick0(k){const d=ENH[0];if(!d)return;
  // Del 1, användaren 2026-11-29: befuktaren av → ingen start, i stället undermenyn där styrsättet väljs (Klimat › Tidkanal).
  if(k==='flk'||k==='bef')go(d,'tkklim',k);   // Spara/Avbryt tillbaka dit man kom (användaren 2026-12-01)   // del 1: styrsättet (tidkanal), startar aldrig direkt
  if(k==='flakt0'||k==='flakt1'){d.fv=k==='flakt1'?1:0;gaTill('flakt');}
+ if(k==='bevknapp')go(d,'oversikt');   // som firmware (2026-12-04)
  if(k==='befukt')gaTill('befukt');
  if(k==='ac')gaTill('ac');
  if(k==='co2')gaTill('co2');
@@ -2825,6 +2826,10 @@ function anlTick(){if(!anlRulle)anlRulle=setInterval(anlRulla,33);if(!anlSynlig(
  if(!d2){if(anlSatt('mork',pmax))q('#anlMork').setAttribute('opacity',((1-pmax)*.8).toFixed(2));}
  else [0,1].forEach(k=>{const p=clamp(ljusNu(k).p,0,100)/100;if(anlSatt('mork'+k,p))q('#anlMork'+k).setAttribute('opacity',((1-p)*.8).toFixed(2));});
  const kl=klockan()+(arNatt()?' · natt':' · dag');if(anlSatt('kl',kl))q('#anlKl').textContent=kl;
+ // "Bevattning: … ›" i klockrutan till vänster om klockan (användaren 2026-12-04: "Gör som firmware till del1", "Gör rutan bredare,
+ // finns plats bredvid klockan", "ja"). Fotots ruta (x 1023–1505, y 36–110) breddas åt vänster efter texten; ikonen vid x 1288 orörd. Klick → Översikt.
+ {const g=q('#anlBevK');if(g){if(d2)g.style.display='none';else{g.style.display='';const bt='Bevattning: '+bevKort()[0]+'  ›';if(anlSatt('bevk',bt)){const e=q('#anlBevKT');e.textContent=bt;
+  const X=Math.min(1023,Math.round(1282-30-e.getComputedTextLength()-34));e.setAttribute('x',X+34);q('#anlBevKR').setAttribute('d','M1284 36 H'+(X+37)+' A37 37 0 0 0 '+(X+37)+' 110 H1284');}}}}
  // Nedräkning (användaren 2026-12-01: "hur lång tid det är kvar till nästa bevattning", "Nästa soluppgång"), som firmware.
  {const es=q('#anlSolTid');if(es&&!d2){   /* bevattningens nedräkning vid näringstanken borttagen (användaren 2026-12-02, som firmware) */const kv=m=>{m=Math.ceil(m);return m>=1440?Math.floor(m/1440)+' d '+Math.floor(m%1440/60)+' h':m>=60?Math.floor(m/60)+' h '+(m%60)+' min':m+' min';},b=S.bev.P[0];
   // Bevattningen vid näringstanken, soluppgången centrerad ovanför lampan (användaren 2026-12-01)
@@ -3018,7 +3023,7 @@ const ANL_DEFSF=(bild)=>'<defs><linearGradient id="anlMV" x1="0" y1="0" x2="1" y
 const ANL_MORK2F='<rect id="anlMork0" x="290" y="352" width="620" height="400" fill="url(#anlMV)" opacity="0" pointer-events="none"/><rect id="anlMork1" x="800" y="352" width="640" height="400" fill="url(#anlMH)" opacity="0" pointer-events="none"/>';
 const ANL_MORKF='<rect id="anlMork" x="290" y="352" width="1150" height="400" fill="#010604" opacity="0" pointer-events="none"/>';
 const anlOmF=(etikett,bild,inne)=>{ANL_V=60*1672/480;ANL.sk=1672/480;return '<svg class="bild" viewBox="0 0 1672 941" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+etikett+'">'+ANL_DEFSF(bild)+inne+
- AF(1342,86,'','anlKl',28,'text-anchor:start;font-weight:500')+AF(877,326,'','anlSolTid',28,'text-anchor:middle;fill:#E8D9A8')+'<rect id="anlStartM" x="0" y="0" width="1672" height="941" fill="#000" opacity="1" pointer-events="none"/></svg>';};
+ AF(1342,86,'','anlKl',28,'text-anchor:start;font-weight:500')+AF(877,326,'','anlSolTid',28,'text-anchor:middle;fill:#E8D9A8')+'<g id="anlBevK" data-k="bevknapp" class="anlklick" style="display:none"><path id="anlBevKR" d="" fill="#060c0c" stroke="#3f5e56" stroke-width="2"/>'+AF(1060,86,'','anlBevKT',28,'text-anchor:start;fill:#E6EFE9;font-weight:500')+'</g>'+'<rect id="anlStartM" x="0" y="0" width="1672" height="941" fill="#000" opacity="1" pointer-events="none"/></svg>';};
 // Del 1: ett ljus, matartanken i mitten, Fläkt (fotots fläktkort), Pump 1, Pump 2, Befuktaren. Bara det del 1 har.
 function anlSvg1(){ANL.jord=[];return anlOmF('Del 1: näringstank, matartank, pumpar, lampa, fläkt och befuktare',ANL_BILD.d1,
  ANL_D1LAPP+ANL_MORKF+anlFkort('anl_flk','flk',false,[1326,157,308,188],1463,'Fläkt',[1463,140],false,40).replace('</g>','<circle cx="1405" cy="252" r="52" fill="#07120d"/>'+anlFlaktBlad(1405,252,2)+'</g>')+
