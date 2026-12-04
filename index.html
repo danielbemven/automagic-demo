@@ -2847,9 +2847,9 @@ function anlTick(){if(!anlRulle)anlRulle=setInterval(anlRulla,33);if(!anlSynlig(
  const kl=klockan()+(arNatt()?' · natt':' · dag');if(anlSatt('kl',kl))q('#anlKl').textContent=kl;
  // "Bevattning: … ›" i klockrutan till vänster om klockan (användaren 2026-12-04: "Gör som firmware till del1", "Gör rutan bredare,
  // finns plats bredvid klockan", "ja"). Fotots ruta (x 1023–1505, y 36–110) breddas åt vänster efter texten; ikonen vid x 1288 orörd. Klick → Översikt.
- {const g=q('#anlBevK');if(g){if(d2)g.style.display='none';else{g.style.display='';const bt='Bevattning: '+bevKort()[0]+'  ›';if(anlSatt('bevk',bt)){const e=q('#anlBevKT');e.textContent=bt;
-  const tl=e.getComputedTextLength();if(!tl)ANL.sist.bevk=null;   // dold bild ger bredd 0: mät om nästa varv (fel 2026-12-04)
-  else{const X=Math.min(1023,Math.round(1282-30-tl-34));e.setAttribute('x',X+34);q('#anlBevKR').setAttribute('d','M1284 36 H'+(X+37)+' A37 37 0 0 0 '+(X+37)+' 110 H1284');}}}}}
+ {const g=q('#anlBevK');if(g){if(d2)g.style.display='none';else{g.style.display='';const bt='Bevattning: '+bevKort()[0]+'  ›',e=q('#anlBevKT');if(anlSatt('bevk',bt))e.textContent=bt;
+  // Bredden mäts varje varv (2026-12-04): dold bild ger 0 och Safari mäter före typsnittet Mont laddats (texten hamnade över klockan i iPhone)
+  const tl=e.getComputedTextLength();if(tl){const X=Math.min(1023,Math.round(1282-30-tl-34));if(anlSatt('bevkx',X)){e.setAttribute('x',X+34);q('#anlBevKR').setAttribute('d','M1284 36 H'+(X+37)+' A37 37 0 0 0 '+(X+37)+' 110 H1284');}}}}}
  // Nedräkning (användaren 2026-12-01: "hur lång tid det är kvar till nästa bevattning", "Nästa soluppgång"), som firmware.
  {const es=q('#anlSolTid');if(es&&!d2){   /* bevattningens nedräkning vid näringstanken borttagen (användaren 2026-12-02, som firmware) */const kv=m=>{m=Math.ceil(m);return m>=1440?Math.floor(m/1440)+' d '+Math.floor(m%1440/60)+' h':m>=60?Math.floor(m/60)+' h '+(m%60)+' min':m+' min';},b=S.bev.P[0];
   // Bevattningen vid näringstanken, soluppgången centrerad ovanför lampan (användaren 2026-12-01)
