@@ -2838,18 +2838,18 @@ function anlTick(){if(!anlRulle)anlRulle=setInterval(anlRulla,33);if(!anlSynlig(
   if(d2&&!ANL.sk){const Y=harVal('lyft')&&S.lyft?S.lyft.a[k]:null,dy=Y?(LYFT.MAX-Y.h)*.3:0;if(anlSatt('ly'+k,dy.toFixed(1))){const ko=q('#anlKon'+k),x=+ko.dataset.x,w=+ko.dataset.w;
    q('#anlArm'+k).setAttribute('transform','translate(0 '+dy.toFixed(1)+')');q('#anlLina'+k).setAttribute('d','M'+(x+16)+' 104 V'+(112+dy).toFixed(1)+' M'+(x+w-16)+' 104 V'+(112+dy).toFixed(1));
    ko.setAttribute('d','M'+(x+6)+' '+(121+dy).toFixed(1)+' L'+(x+w-6)+' '+(121+dy).toFixed(1)+' L'+(x+w+14)+' 224 L'+(x-14)+' 224Z');}}
-  if(anlSatt('p'+k,lj.p+(lj.man?'m':''))){q('#anlKon'+k).setAttribute('opacity',(p*.6).toFixed(2));const lpp=q('#anlLampP'+k);if(lpp)lpp.setAttribute('opacity',Math.min(1,p*1.4).toFixed(2));   /* släckt lista vid 0 %, tänd lista tonas in (2026-12-01) */q('#anlLed'+k).setAttribute('opacity',(q('#anlLampP'+k)?p:.15+p*.85).toFixed(2));
+  if(anlSatt('p'+k,lj.p+(lj.man?'m':'')+'|'+ANL_FV())){q('#anlKon'+k).setAttribute('opacity',(p*.6).toFixed(2));const lpp=q('#anlLampP'+k);if(lpp)lpp.setAttribute('opacity',Math.min(1,p*1.4).toFixed(2));   /* släckt lista vid 0 %, tänd lista tonas in (2026-12-01) */q('#anlLed'+k).setAttribute('opacity',(q('#anlLampP'+k)?p:.15+p*.85).toFixed(2));
    const t=q('#anlLjusT'+k);t.textContent=(d2?'Ljus '+(k+1)+' ':'Ljus ')+lj.p+' %';
    // Manuellt läge: en hand i orange ring till höger om texten i stället för "· manuellt" (användaren 2026-11-28: grötigt).
-   const hd=q('#anlHand'+k);hd.style.display=lj.man?'':'none';if(lj.man){let L=50;try{L=t.getComputedTextLength();}catch(e){}const sk=ANL.sk||1;hd.setAttribute('transform','translate('+(+t.getAttribute('x')+L/2+20*sk).toFixed(1)+' '+(+t.getAttribute('y')-3*sk)+') scale('+(1.25*sk).toFixed(2)+')');}}});
+   const hd=q('#anlHand'+k);hd.style.display=lj.man?'':'none';if(lj.man){let L=50;try{L=t.getComputedTextLength();}catch(e){}if(!L)ANL.sist['p'+k]=null;   /* dold bild ger 0: mät om nästa varv (2026-12-04) */const sk=ANL.sk||1;hd.setAttribute('transform','translate('+(+t.getAttribute('x')+L/2+20*sk).toFixed(1)+' '+(+t.getAttribute('y')-3*sk)+') scale('+(1.25*sk).toFixed(2)+')');}}});
  if(!d2){if(anlSatt('mork',pmax))q('#anlMork').setAttribute('opacity',((1-pmax)*.8).toFixed(2));}
  else [0,1].forEach(k=>{const p=clamp(ljusNu(k).p,0,100)/100;if(anlSatt('mork'+k,p))q('#anlMork'+k).setAttribute('opacity',((1-p)*.8).toFixed(2));});
  const kl=klockan()+(arNatt()?' · natt':' · dag');if(anlSatt('kl',kl))q('#anlKl').textContent=kl;
- // "Bevattning: … ›" i klockrutan till vänster om klockan (användaren 2026-12-04: "Gör som firmware till del1", "Gör rutan bredare,
- // finns plats bredvid klockan", "ja"). Fotots ruta (x 1023–1505, y 36–110) breddas åt vänster efter texten; ikonen vid x 1288 orörd. Klick → Översikt.
- {const g=q('#anlBevK');if(g){if(d2)g.style.display='none';else{g.style.display='';const bt='Bevattning: '+bevKort()[0]+'  ›',e=q('#anlBevKT');if(anlSatt('bevk',bt))e.textContent=bt;
-  // Bredden mäts varje varv (2026-12-04): dold bild ger 0 och Safari mäter före typsnittet Mont laddats (texten hamnade över klockan i iPhone)
-  const tl=e.getComputedTextLength();if(tl){const X=Math.min(1023,Math.round(1282-30-tl-34));if(anlSatt('bevkx',X)){e.setAttribute('x',X+34);q('#anlBevKR').setAttribute('d','M1284 36 H'+(X+37)+' A37 37 0 0 0 '+(X+37)+' 110 H1284');}}}}}
+ // "Bevattning: … ›" i en egen ruta mitt mellan loggan (slutar x 530) och klockrutan (börjar x 1023) (användaren 2026-12-04: "Separera dom 2
+ // från varandra och lägg rutan för bevattning mellan klockan och Automagic"). Samma färger som klockrutan. Bredd efter texten, mäts varje
+ // varv (dold bild ger 0, Safari mäter före typsnittet). Får inte plats texten (453 bred ruta) krymps teckenstorleken från 28. Klick → Översikt.
+ {const g=q('#anlBevK');if(g){{g.style.display='';   /* även Del 2 (användaren 2026-12-04: "Del2 saknar ... Fixa den där också"), samma fotomått */const bt='Bevattning: '+bevKort()[0]+'  ›',e=q('#anlBevKT');if(anlSatt('bevk',bt))e.textContent=bt;
+  const fs=parseFloat(e.style.fontSize)||28,tl=e.getComputedTextLength()*28/fs;if(tl){const f=Math.min(28,28*393/tl),w=Math.round(tl*f/28+60);if(anlSatt('bevkx',w+'|'+f.toFixed(1))){e.style.fontSize=f.toFixed(1)+'px';const r=q('#anlBevKR');r.setAttribute('x',(776.5-w/2).toFixed(1));r.setAttribute('width',w);}}}}}
  // Nedräkning (användaren 2026-12-01: "hur lång tid det är kvar till nästa bevattning", "Nästa soluppgång"), som firmware.
  {const es=q('#anlSolTid');if(es&&!d2){   /* bevattningens nedräkning vid näringstanken borttagen (användaren 2026-12-02, som firmware) */const kv=m=>{m=Math.ceil(m);return m>=1440?Math.floor(m/1440)+' d '+Math.floor(m%1440/60)+' h':m>=60?Math.floor(m/60)+' h '+(m%60)+' min':m+' min';},b=S.bev.P[0];
   // Bevattningen vid näringstanken, soluppgången centrerad ovanför lampan (användaren 2026-12-01)
@@ -2950,6 +2950,10 @@ function anlFoto(){const box=$('.anlbox',ANL.el);let r=$('.anlfoto',box);if(r){r
 // ===== Ritningar, 480 × 320 som skärmen =====
 // Ordning: rum, växter och tankar, mörker (dimras med lampan), sedan apparater, rör och ljuskäglor.
 // Tema 2026-11-29 (användaren: bild med blå glöd, etiketter i piller med ikoner, "Båda" = utseende och layout).
+// Typsnittsversion (2026-12-04, användaren: "alla rutor måste hamna på samma plats som den är tänkt varje gång"): ökar när ett typsnitt
+// laddats klart, så att pillren och handen mäts om (Safari mätte med reservtypsnittet innan Mont laddats).
+let anlFv=0;try{document.fonts.addEventListener('loadingdone',()=>{anlFv++;});document.fonts.ready.then(()=>{anlFv++;});}catch(e){}
+function ANL_FV(){return anlFv;}
 // Varje text i ritningen får ett piller bakom sig (anlPiller i anlTick, mäts med getBBox när texten ändras).
 // data-ikon ritar en ikon till vänster i pillret, data-pill="nej" = ingen piller, "ren" = bara ikonen.
 const ANL_IK={sol:'<circle r="3.6" fill="#ffc83d"/>'+[0,45,90,135,180,225,270,315].map(v=>'<path d="M0 -5.4 V-7.2" stroke="#ffc83d" stroke-width="1.5" stroke-linecap="round" transform="rotate('+v+')"/>').join(''),
@@ -2960,7 +2964,7 @@ const ANL_IK={sol:'<circle r="3.6" fill="#ffc83d"/>'+[0,45,90,135,180,225,270,31
 function anlPiller(g){const NS='http://www.w3.org/2000/svg';g.querySelectorAll('text.anlt').forEach(t=>{const pm=t.dataset.pill;if(pm==='nej')return;
  if(!t._pr){const r=document.createElementNS(NS,'rect');r.setAttribute('class','anlpill'+(t.dataset.ikon?' ik-'+t.dataset.ikon:''));t.parentNode.insertBefore(r,t);t._pr=r;
   if(t.dataset.ikon){const i=document.createElementNS(NS,'g');i.setAttribute('class','anlik');i.innerHTML=ANL_IK[t.dataset.ikon];t.parentNode.insertBefore(i,t.nextSibling);t._pi=i;}}
- const tx=t.textContent,key=tx+'|'+t.getAttribute('x')+'|'+t.getAttribute('y');if(t._pk===key)return;const r=t._pr,i=t._pi;
+ const tx=t.textContent,key=tx+'|'+t.getAttribute('x')+'|'+t.getAttribute('y')+'|'+ANL_FV();if(t._pk===key)return;const r=t._pr,i=t._pi;
  if(!tx){r.style.display='none';if(i)i.style.display='none';t._pk=key;return;}
  let b;try{b=t.getBBox();}catch(e){return;}if(!b.width)return;t._pk=key;
  const ik=i?b.height*.95:0,px=b.height*.42,py=b.height*.1,h=b.height+2*py;
@@ -3043,7 +3047,7 @@ const ANL_DEFSF=(bild)=>'<defs><linearGradient id="anlMV" x1="0" y1="0" x2="1" y
 const ANL_MORK2F='<rect id="anlMork0" x="290" y="352" width="620" height="400" fill="url(#anlMV)" opacity="0" pointer-events="none"/><rect id="anlMork1" x="800" y="352" width="640" height="400" fill="url(#anlMH)" opacity="0" pointer-events="none"/>';
 const ANL_MORKF='<rect id="anlMork" x="290" y="352" width="1150" height="400" fill="#010604" opacity="0" pointer-events="none"/>';
 const anlOmF=(etikett,bild,inne)=>{ANL_V=60*1672/480;ANL.sk=1672/480;return '<svg class="bild" viewBox="0 0 1672 941" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+etikett+'">'+ANL_DEFSF(bild)+inne+
- AF(1342,86,'','anlKl',28,'text-anchor:start;font-weight:500')+AF(877,326,'','anlSolTid',28,'text-anchor:middle;fill:#E8D9A8')+'<g id="anlBevK" data-k="bevknapp" class="anlklick" style="display:none"><path id="anlBevKR" d="" fill="#060c0c" stroke="#3f5e56" stroke-width="2"/>'+AF(1060,86,'','anlBevKT',28,'text-anchor:start;fill:#E6EFE9;font-weight:500')+'</g>'+'<rect id="anlStartM" x="0" y="0" width="1672" height="941" fill="#000" opacity="1" pointer-events="none"/></svg>';};
+ AF(1342,86,'','anlKl',28,'text-anchor:start;font-weight:500')+AF(877,326,'','anlSolTid',28,'text-anchor:middle;fill:#E8D9A8')+'<g id="anlBevK" data-k="bevknapp" class="anlklick" style="display:none"><rect id="anlBevKR" x="600" y="36" width="300" height="74" rx="37" fill="#060c0c" stroke="#3f5e56" stroke-width="2"/>'+AF(776,86,'','anlBevKT',28,'text-anchor:middle;fill:#E6EFE9;font-weight:500')+'</g>'+'<rect id="anlStartM" x="0" y="0" width="1672" height="941" fill="#000" opacity="1" pointer-events="none"/></svg>';};
 // Del 1: ett ljus, matartanken i mitten, Fläkt (fotots fläktkort), Pump 1, Pump 2, Befuktaren. Bara det del 1 har.
 function anlSvg1(){ANL.jord=[];return anlOmF('Del 1: näringstank, matartank, pumpar, lampa, fläkt och befuktare',ANL_BILD.d1,
  ANL_D1LAPP+ANL_MORKF+anlFkort('anl_flk','flk',false,[1326,157,308,188],1463,'Fläkt',[1463,140],false,40).replace('</g>','<circle cx="1405" cy="252" r="52" fill="#07120d"/>'+anlFlaktBlad(1405,252,2)+'</g>')+
