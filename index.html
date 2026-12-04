@@ -716,7 +716,8 @@ const LARMTEXT={
  E5:['Fläkten ger inget flöde','klim'],E10:['Batteriklockan har tappat tiden','tid'],
  N1:['Näringstanken nästan tom','n'],N5:['EC når inte börvärdet','n'],N2:['pH utanför området','n'],N3:['Ingen kontakt med del 3','n'],N6:['Minneskortet är snart fullt','n'],
  J1:['En jordfuktgivare har varit tyst i 30 minuter','jord'],J2:['En jordfuktgivare avviker, kontrollera','jord'],
- J3:['Jorden är för torr','jord'],J4:['Jorden är för blöt','jord']};
+ J3:['Jorden är för torr','jord'],J4:['Jorden är för blöt','jord'],
+ E3:['Näringstanken är låg','bev'],E4:['Vattnet har stått för länge','bev'],K1:['Temperaturen avviker från börvärdet','klim'],K2:['Luftfuktigheten avviker från börvärdet','klim'],K3:['CO₂ avviker från börvärdet','klim']};   // larmgränser 2026-12-04
 function larm(kod){if(S.larm.some(l=>l.kod===kod&&!l.klar))return;{const k=S.larm.filter(l=>l.klar);if(k.length>=50)S.larm.splice(S.larm.indexOf(k[0]),1);}S.larm.push({kod,tid:S.ms,kvitt:false,klar:false,borta:kod==='E10'||kod==='E1'||kod==='E2'});
  if(kod==='E1'||kod==='E2'){S.bev.P.forEach(b=>{if(b.fas!=='vantar')b.fas='pausad';});}
  ENH.forEach(d=>{d.sov=null;rita(d);});}
@@ -1099,6 +1100,8 @@ function startbild(){return '<div class="sv" style="background:#000"><img src="'
 function simKnappar(){
  const h=$('#simlarm');const L=[];
  if(LAGE.konf==='d1'||LAGE.del2)L.push(['E1','Pump 1 fyller inte'],['E2','Pump 2 tömmer inte']);
+ if(LAGE.konf==='d1'||LAGE.del2)L.push(['E3','Tanken låg'],['E4','Ståtid för lång']);
+ if(LAGE.del2)L.push(['K1','Temperatur avviker'],['K2','Luftfuktighet avviker']);if(LAGE.del2&&harVal('co2'))L.push(['K3','CO₂ avviker']);
  if(LAGE.del2)L.push(['E5','Fläkt utan flöde'],['E10','Klockan tappad']);
  if(LAGE.del3)L.push(['N1','Tanken nästan tom'],['N2','pH utanför'],['N5','EC når inte börvärdet'],['N6','Minneskortet snart fullt']);
  const fb=LAGE.del2&&LAGE.del3?'<button data-fb="1">Bocka av förberedelser</button>':'';
@@ -1772,19 +1775,19 @@ function drifttid(){const m=Math.floor((S.ms-START)/60000)+3120;return Math.floo
 // Inställningar i kategorier (användaren 2026-10-28: "Klimat, Sensorer, pumpar, belysning, skärm osv", KISS; del 1 också: "JA").
 // Jordfuktgivare ligger under Bevattning (användaren 2026-10-28: "Den borde hamna under Bevattning då den styr den").
 // Allt nås i två steg: kategori › inställning. Planerad: firmware (del 1 och del 2) följer demon. En kategori med bara en inställning öppnar den direkt; en tom döljs.
-const IKAT=[['klimat','Klimat','Utrymme, AC, fläkt'],['sens','Sensorer','Klimat och flöde'],['bev','Bevattning','Pumpar, platser, jordfukt'],['ljus','Belysning','Ljus 0–10 V, lamplyft'],['nar','Näring','Näring, vid stopp, driftläge'],['skarm','Skärm','Ljusstyrka, språk, datum och tid'],['ansl','Anslutning','Wifi, RS-485'],['sys','System','SD-kort, systeminfo, instruktioner']];
+const IKAT=[['klimat','Klimat','Utrymme, AC, fläkt'],['sens','Sensorer','Klimat och flöde'],['bev','Bevattning','Pumpar, platser, jordfukt'],['larm','Larmgränser','Pumptid, tank, klimat'],['ljus','Belysning','Ljus 0–10 V, lamplyft'],['nar','Näring','Näring, vid stopp, driftläge'],['skarm','Skärm','Ljusstyrka, språk, datum och tid'],['ansl','Anslutning','Wifi, RS-485'],['sys','System','SD-kort, systeminfo, instruktioner']];
 function ikatRader(k,d){const I=S.inst,W=I.wifi,R={
   utrymme:['>utrymme','Utrymme',fx(I.area,2)+' m² · minst '+lps(I.area*.35)],acprof:['>acprof','AC-profil',ACVAL[I.acprof]],acmod:['>acmod','AC-modul','IR, kabel, signal …'],flakt:['>dim','Fläkt 0–10 V','Lägsta nivå '+I.dim[2]+' %','','flakt'],
   givare:['>givare','Klimat och flöde','Klimat OK · flöde OK'],jord:['>jord','Jordfuktgivare',jordRad()],
-  pumpar:['>pumpar','Pumpar','Skydd '+I.pump.p1+' / '+I.pump.p2+' min'],pkal:['>pkal','Kalibrera pumpar','Pump 1, pump 2'+(LAGE.del3?', del 3':'')],platser:['>platser','Platser',S.bev.tva?'Två platser':'En plats'],utr:['>utr','Utrustning','Vatten, bevattning, krukor …'],
+  pumpar:['>pumpar','Pumpar','Lär in bevattningstid'],lg_bev:['>lgbev','Bevattning','Pumptid P1 '+I.pump.p1+' · P2 '+I.pump.p2+' min'],lg_klim:['>lgklim','Klimat','Avvikelse från börvärdena'],pkal:['>pkal','Kalibrera pumpar','Pump 1, pump 2'+(LAGE.del3?', del 3':'')],platser:['>platser','Platser',S.bev.tva?'Två platser':'En plats'],utr:['>utr','Utrustning','Vatten, bevattning, krukor …'],
   ljus:['>dim','Ljus 0–10 V','Lägsta nivå '+I.dim[0]+' % · '+I.dim[1]+' %'],ljus1:['>dim','Ljus 0–10 V','Lägsta nivå '+I.dim[0]+' %'],lamplyft:I.lampa?['>lamplyft','Lamplyft','Auto · PPFD 490']:['@x','Lamplyft','Välj Lamplyft under Bevattning › Utrustning','tom'],
   n_inst:['>n_inst','Näring (del 3)','Kalibrering, manuell körning …'],n3stopp:['>n3stopp','Näring vid stopp',['Paus','Stopp'][I.n3stopp]+' när bevattningen står'],drift:['>drift','Driftläge',S.prog?'Automagic · '+S.prog.namn:'Manuellt'],fasbyte:['>fasbyte','Fasbyte',I.fasbyte?'Fråga · '+(I.fasUtan?'fortsätt efter '+I.fasX+' d':'vänta på svar'):'Följ schemat'],echog:['>echog','EC för högt',['Späda ut','Byt tanken'][I.echog||0]],
   skarm:['>skarm','Skärm','Släcks efter '+I.slack+' s'],sprak:['>sprak','Språk',SPRAK[I.sprak][0]],tid:['>tid','Datum och tid',datum()+' '+klockan()],
   wifi:['>wifi','Wifi',W.ans?'✓ '+W.namn:'Inte anslutet · tryck för att välja'],mobil:['>mpara','Mobiler',MOB().enh.length?mobilRad():'Ingen kopplad · tryck för att koppla'],komm:['>komm','Kommunikation',LAGE.del3?'RS-485 · del 3 ansluten':'RS-485 · inga enheter'],
   utb:['>utb','Systemutbyggnad',EXP.filter(expVald).filter(e=>expPa(e[0])).length+' av '+EXP.filter(expVald).length+' moduler'],
   sdkort:['>sdkort','SD-kort','87 % ledigt'],sysinfo:['>sysinfo','Systeminfo','Drifttid '+drifttid()],instr:['>instr','Instruktioner','Användarmanualen']};
- const L=del2(d)?{klimat:['utrymme',harVal('ac')&&'acprof',harVal('ac')&&I.acprof===ACPROF.length&&'acmod','flakt'],sens:['givare'],bev:['pumpar','pkal',harVal('platsB')&&'platser','utr',harVal('jord')&&'jord'],ljus:['ljus','lamplyft'],nar:['n_inst','n3stopp','drift','fasbyte','echog'],skarm:['skarm','sprak','tid'],ansl:['wifi','mobil','komm'],sys:['utb','sdkort','sysinfo','instr']}
-  :{bev:['pumpar'],ljus:['ljus1'],skarm:['skarm','sprak','tid'],ansl:['wifi','mobil'],sys:['sysinfo','instr']};
+ const L=del2(d)?{klimat:['utrymme',harVal('ac')&&'acprof',harVal('ac')&&I.acprof===ACPROF.length&&'acmod','flakt'],sens:['givare'],larm:['lg_bev','lg_klim'],bev:['pumpar','pkal',harVal('platsB')&&'platser','utr',harVal('jord')&&'jord'],ljus:['ljus','lamplyft'],nar:['n_inst','n3stopp','drift','fasbyte','echog'],skarm:['skarm','sprak','tid'],ansl:['wifi','mobil','komm'],sys:['utb','sdkort','sysinfo','instr']}
+  :{bev:['pumpar'],larm:['lg_bev'],ljus:['ljus1'],skarm:['skarm','sprak','tid'],ansl:['wifi','mobil'],sys:['sysinfo','instr']};
  return (L[k]||[]).filter(Boolean).map(x=>R[x]);}
 // ---- Systemutbyggnad (användaren 2026-10-30): expansionsmoduler läggs till här så att de börjar prata med del 2.
 // "Ja AC-modul-solcell är en expansion,,, Menyn får nog heta Systemexpansion eller Systemutbyggnad … under den menyn ska det gå att
@@ -1839,9 +1842,25 @@ function ljusstyrka(){ENH.forEach(x=>{const p=x.natt?S.inst.natt:S.inst.dag;x.sk
 function volMin(){const p=S.inst.pump;return p.vol>0&&p.flode>0?p.vol/p.flode:null;}
 const minS=m=>{const s=Math.round(m*60);return Math.floor(s/60)+' min'+(s%60?' '+s%60+' s':'');};
 sida('pumpar',{namn:'Inställningar › Pumpar',r(d){const p=S.inst.pump,vm=del2(d)?volMin():null,s1=vm!==null&&vm<p.p1?minS(vm)+' (krukvolym)':p.p1+' min';
- return H('PUMPAR',del2(d)?'Larm om nivågivaren inte nås i tid':'')+(S.bev.tva?B('laromp',(p['inlard'+pk(S.bev.vald)]?'Lär om':'Lär in')+' bevattningstid','left:10px;width:300px;top:42px;height:40px;font-size:15px').replace('data-a=','data-v="'+S.bev.vald+'" data-a=')+B('plnasta',platsNamn(S.bev.vald)+' ›','left:320px;width:150px;top:42px;height:40px;font-size:15px'):B('laromp',(p.inlard?'Lär om':'Lär in')+' bevattningstid','left:90px;width:300px;top:42px;height:40px;font-size:18px'))+INFO((S.bev.tva?platsNamn(S.bev.vald)+': '+(p['inlard'+pk(S.bev.vald)]?'fyllning 3 min 10 s · tömning 3 min 40 s':'inte inlärd'):'Inlärd fyllning: '+(p.inlard?'3 min 10 s':'inte inlärd')+' · tömning: '+(p.inlard?'3 min 40 s':'inte inlärd'))+'<br>Skydd nu: pump 1 '+s1+' · pump 2 '+p.p2+' min','left:12px;top:90px;font-size:14px;color:var(--text);line-height:1.5')+STC('p1','Pump 1 – skydd före inlärning',p.p1+' min',10,138,225).replace('<b>','<b style="font-size:22px">')+STC('p2','Pump 2 – skydd före inlärning',p.p2+' min',245,138,225).replace('<b>','<b style="font-size:22px">')+(del2(d)?B('>krukvol','Krukvolym ›','left:10px;width:200px;top:266px;height:44px'):INFO('När pumpen inte når sin nivågivare inom skyddstiden stoppas den och larm ges.','left:12px;width:280px;top:266px;font-size:12px'))+KLAR('left:310px;width:160px;top:266px;height:44px');
+ return H('PUMPAR',del2(d)?'Larm om nivågivaren inte nås i tid':'')+(S.bev.tva?B('laromp',(p['inlard'+pk(S.bev.vald)]?'Lär om':'Lär in')+' bevattningstid','left:10px;width:300px;top:42px;height:40px;font-size:15px').replace('data-a=','data-v="'+S.bev.vald+'" data-a=')+B('plnasta',platsNamn(S.bev.vald)+' ›','left:320px;width:150px;top:42px;height:40px;font-size:15px'):B('laromp',(p.inlard?'Lär om':'Lär in')+' bevattningstid','left:90px;width:300px;top:42px;height:40px;font-size:18px'))+INFO((S.bev.tva?platsNamn(S.bev.vald)+': '+(p['inlard'+pk(S.bev.vald)]?'fyllning 3 min 10 s · tömning 3 min 40 s':'inte inlärd'):'Inlärd fyllning: '+(p.inlard?'3 min 10 s':'inte inlärd')+' · tömning: '+(p.inlard?'3 min 40 s':'inte inlärd'))+'<br>Skydd nu: pump 1 '+s1+' · pump 2 '+p.p2+' min','left:12px;top:90px;font-size:14px;color:var(--text);line-height:1.5')+INFO('Pumptiderna ställs under Inställningar › Larmgränser.','left:12px;right:12px;top:150px;font-size:14px')+(del2(d)?B('>krukvol','Krukvolym ›','left:10px;width:200px;top:266px;height:44px'):INFO('När pumpen inte når sin nivågivare inom skyddstiden stoppas den och larm ges.','left:12px;width:280px;top:266px;font-size:12px'))+KLAR('left:310px;width:160px;top:266px;height:44px');
 },c(d,a,o){const p=S.inst.pump,dd=+o.dataset.d;if(a==='plnasta'){S.bev.vald=(S.bev.vald+1)%platsN();return;}if(a==='lage')p.lage=+o.dataset.v;if(a==='p1')p.p1=clamp(p.p1+dd*5,5,120);if(a==='p2')p.p2=clamp(p.p2+dd*5,5,120);
  if(a==='laromp'){const pl=S.bev.tva?+(o.dataset.v||0):0,K='inlard'+pk(pl),PN=S.bev.tva?' · '+platsNamn(pl):'';ruta(d,(p[K]?'Lär om bevattningstiden':'Lär in bevattningstiden')+PN,'Kalibrera nu: pump 1 fyller tanken och pump 2 tömmer den direkt. Eller lär in vid nästa vanliga bevattning.',[['kn','Kalibrera nu','spara'],['vn','Vid nästa bevattning'],['@rstang','Avbryt']],{kn:x=>{if(window.naringHindrar&&naringHindrar()){ruta(x,'Kalibrera ändå?','Näringen är inte klar: '+naringText()+'. Pump 1 fyller direkt om du väljer Kalibrera.',[['@rstang','Avbryt','spara'],['kh','Kalibrera']],{kh:y=>{p[K]=true;bevStarta(pl,true);toast(y,'Kalibrerar: pump 1 fyller');}},{x:30,y:50});return;}p[K]=true;bevStarta(pl);toast(x,'Kalibrerar: pump 1 fyller');},vn:x=>{p[K]=true;toast(x,'Lärs in vid nästa bevattning');}},{x:20,y:16,st:'border-color:var(--panel2)'});}}});
+// Larmgränser (användaren 2026-12-04: "Larmgränser ... där ska tex Pumptiden för bevattningen ligga", "del2 ska ha på alla börvärden",
+// "Ta förslagen", "ja", "del1 behöver också den menyn ... pumptiderna där både P1 och P2"). Pumptiden = gångtidsskyddet (I.pump.p1/p2,
+// flyttat hit från Pumpar). Nya larm E3/E4/K1–K3 meddelar bara, inget stoppas. Jordfukt (K4) väntar: J3/J4 har egna gränser.
+function LG(){return S.inst.lg=S.inst.lg||{tank:20,sta:15,k:[[3,15],[10,15],[300,15]]};}
+sida('lgbev',{namn:'Larmgränser › Bevattning',r(d){const p=S.inst.pump,g=LG(),f=s=>s.replace('<b>','<b style="font-size:22px">');
+ return H('LARMGRÄNSER','Bevattning')+f(STC('p1','Pumptid P1 (fyllning klar inom)',p.p1+' min',10,42,225))+f(STC('p2','Pumptid P2 (tömning klar inom)',p.p2+' min',245,42,225))+
+  f(STC('tank','Näringstanken låg',g.tank+' %',10,142,225))+f(STC('sta','Ståtid för lång',' + '+g.sta+' min',245,142,225))+
+  INFO('Pumpen stoppas och larm ges när den inte är klar i tid.','left:12px;right:12px;top:242px;font-size:12px;white-space:nowrap')+KLAR('left:320px;width:150px;top:268px;height:44px');
+},c(d,a,o){const p=S.inst.pump,g=LG(),dd=+o.dataset.d;if(a==='p1')p.p1=clamp(p.p1+dd*5,5,120);if(a==='p2')p.p2=clamp(p.p2+dd*5,5,120);
+ if(a==='tank')g.tank=clamp(g.tank+dd*5,5,50);if(a==='sta')g.sta=clamp(g.sta+dd*5,5,60);}});
+const LGK=[['Temperatur',v=>'± '+v+' °C',1,1,10],['Luftfuktighet',v=>'± '+v+' %',1,2,30],['CO₂',v=>'± '+v+' ppm',50,100,1000]];
+sida('lgklim',{namn:'Larmgränser › Klimat',in(d){d.lgk=d.lgk||0;},r(d){const g=LG(),n=harVal('co2')?3:2;if(d.lgk>=n)d.lgk=0;const [nm,fm]=LGK[d.lgk],[av,fd]=g.k[d.lgk],f=s=>s.replace('<b>','<b style="font-size:22px">');
+ return H('LARMGRÄNSER','Klimat')+SEG('val',LGK.slice(0,n).map(x=>x[0]),d.lgk,'left:10px;right:10px;top:42px;height:40px')+
+  f(STC('av',nm+' – avvikelse',fm(av),10,96,225))+f(STC('fd','Fördröjning',fd+' min',245,96,225))+
+  INFO('Larm när värdet avviker från börvärdet längre än fördröjningen.','left:12px;right:12px;top:204px;font-size:12px;white-space:nowrap')+KLAR('left:320px;width:150px;top:268px;height:44px');
+},c(d,a,o){const g=LG(),dd=+o.dataset.d,K=g.k[d.lgk],[,,st,mi,ma]=LGK[d.lgk];if(a==='val')d.lgk=+o.dataset.v;if(a==='av')K[0]=clamp(K[0]+dd*st,mi,ma);if(a==='fd')K[1]=clamp(K[1]+dd*5,5,120);}});
 // Krukvolym bara i del 2 (användaren 2026-10-29: "Del 1 behöver inte ha denna funktion alls ... del 1 ska vara så enkel
 // som möjligt"; del 1 har Lär om). En krukvolym per plats (växel Plats A / Plats B som Ljus 1 / Ljus 2), pump 1:s flöde
 // skrivs in här eller kalibreras under Inställningar › Bevattning › Kalibrera pumpar (Kalibrera går dit).
@@ -2829,7 +2848,8 @@ function anlTick(){if(!anlRulle)anlRulle=setInterval(anlRulla,33);if(!anlSynlig(
  // "Bevattning: … ›" i klockrutan till vänster om klockan (användaren 2026-12-04: "Gör som firmware till del1", "Gör rutan bredare,
  // finns plats bredvid klockan", "ja"). Fotots ruta (x 1023–1505, y 36–110) breddas åt vänster efter texten; ikonen vid x 1288 orörd. Klick → Översikt.
  {const g=q('#anlBevK');if(g){if(d2)g.style.display='none';else{g.style.display='';const bt='Bevattning: '+bevKort()[0]+'  ›';if(anlSatt('bevk',bt)){const e=q('#anlBevKT');e.textContent=bt;
-  const X=Math.min(1023,Math.round(1282-30-e.getComputedTextLength()-34));e.setAttribute('x',X+34);q('#anlBevKR').setAttribute('d','M1284 36 H'+(X+37)+' A37 37 0 0 0 '+(X+37)+' 110 H1284');}}}}
+  const tl=e.getComputedTextLength();if(!tl)ANL.sist.bevk=null;   // dold bild ger bredd 0: mät om nästa varv (fel 2026-12-04)
+  else{const X=Math.min(1023,Math.round(1282-30-tl-34));e.setAttribute('x',X+34);q('#anlBevKR').setAttribute('d','M1284 36 H'+(X+37)+' A37 37 0 0 0 '+(X+37)+' 110 H1284');}}}}}
  // Nedräkning (användaren 2026-12-01: "hur lång tid det är kvar till nästa bevattning", "Nästa soluppgång"), som firmware.
  {const es=q('#anlSolTid');if(es&&!d2){   /* bevattningens nedräkning vid näringstanken borttagen (användaren 2026-12-02, som firmware) */const kv=m=>{m=Math.ceil(m);return m>=1440?Math.floor(m/1440)+' d '+Math.floor(m%1440/60)+' h':m>=60?Math.floor(m/60)+' h '+(m%60)+' min':m+' min';},b=S.bev.P[0];
   // Bevattningen vid näringstanken, soluppgången centrerad ovanför lampan (användaren 2026-12-01)
@@ -4345,7 +4365,30 @@ sida('n3stopp',{namn:'Inställningar › Näring vid stopp',plan:1,in(d){d.tmp={
 <script>// ===== Engelska (Inställningar › Språk). Demon skrivs på svenska; i engelskt läge byts texten i DOM:en
 // mot ordlistan nedan. Längsta frasen vinner, så hela meningar översätts före enstaka ord.
 // Firmware har egna språkfiler; den här listan gäller bara demon. Rad: svenska<TAB>engelska.
-const EN_RADER=`Byt plats ⇄	Switch place ⇄
+const EN_RADER=`Larmgränser	Alarm limits
+LARMGRÄNSER	ALARM LIMITS
+Pumptid, tank, klimat	Pump time, tank, climate
+Larmgränser › Bevattning	Alarm limits › Irrigation
+Larmgränser › Klimat	Alarm limits › Climate
+Avvikelse från börvärdena	Deviation from setpoints
+Pumptid P1 (fyllning klar inom)	Pump time P1 (filling done within)
+Pumptid P2 (tömning klar inom)	Pump time P2 (emptying done within)
+Näringstanken låg	Nutrient tank low
+Ståtid för lång	Standing time too long
+Pumpen stoppas och larm ges när den inte är klar i tid.	The pump stops and an alarm is raised if it is not done in time.
+Larm när värdet avviker från börvärdet längre än fördröjningen.	Alarm when the value deviates from the setpoint longer than the delay.
+Temperatur – avvikelse	Temperature – deviation
+Luftfuktighet – avvikelse	Humidity – deviation
+CO₂ – avvikelse	CO₂ – deviation
+Fördröjning	Delay
+Lär in bevattningstid	Learn irrigation time
+Pumptiderna ställs under Inställningar › Larmgränser.	Pump times are set under Settings › Alarm limits.
+Näringstanken är låg	The nutrient tank is low
+Vattnet har stått för länge	The water has been standing too long
+Temperaturen avviker från börvärdet	The temperature deviates from the setpoint
+Luftfuktigheten avviker från börvärdet	The humidity deviates from the setpoint
+CO₂ avviker från börvärdet	CO₂ deviates from the setpoint
+Byt plats ⇄	Switch place ⇄
 Gröda ›	Crop ›
 Gröda	Crop
 Avstånd (fast)	Distance (fixed)
