@@ -1069,7 +1069,7 @@ function sim(dt){
   if(!A.drift&&dT<=-.5&&A.lage!==2)A.drift=1;else if(!A.drift&&A.lage!==1&&(C?C.kylaOk||K.co2s&&K.co2s.pa&&dT>.5:dT>.5))A.drift=2;   /* under CO2-dosering kyler AC:n direkt, fläkten är strypt (2026-11-28) */
   A.vantar=!!C&&!A.drift&&A.lage!==1&&dT>.5;   // varmt men fläkten kyler först
   if(A.drift>0)K.t+=(A.bv+(A.drift===1?.4:-.4)-K.t)*.012*S.fart**.5;}}   // siktar 0,4 °C förbi börvärdet så att det passeras och AC:n slutar (klimatmodellen drar mot börvärdet + 0,4)
- [K.flakt,K.flakt2].forEach((F,j)=>{if(F.gfel){F.flode=NaN;if(F.kont===1){F.pct=0;return;}if(F.lage===1){F.pct=F.man;return;}   /* flödesgivaren tyst: L/s okänt, bara utsignalen (användaren 2026-11-28, som firmware) */
+ [K.flakt,K.flakt2].forEach((F,j)=>{const natt=LAGE.del2&&typeof flaktNatt==='function'?flaktNatt(j):arNatt();   /* dag/natt per fläkt: följ ljuset eller eget schema (2026-12-06) */if(F.gfel){F.flode=NaN;if(F.kont===1){F.pct=0;return;}if(F.lage===1){F.pct=F.man;return;}   /* flödesgivaren tyst: L/s okänt, bara utsignalen (användaren 2026-11-28, som firmware) */
    if(F.felP==null){F.felP=F.fel;F.felRef=K.t;F.felTid=S.ms;}
    if(F.felStyr===1){const bv=natt?K.bv.tn:K.bv.td;if(S.ms-F.felTid>=60000){F.felTid=S.ms;const d=K.t-F.felRef,tr=d>=.2?1:d<=-.2?-1:0;if(tr)F.felRef=K.t;if(tr>0&&K.t>bv)F.felP+=2;else if(tr<0||K.t<bv)F.felP-=2;}}
    else{F.felP=F.fel;F.felRef=K.t;F.felTid=S.ms;}
@@ -1309,7 +1309,7 @@ function elcRel(){if(SV.bas==='d1')return 4;return 8+(SV.val.has('del3')?3:0)+6*
 function elcOk(id){return !id||(SV.bas&&(id==='s'?SV.bas==='d1':SV.bas!=='d1'));}
 // Kunden ser inte antalet reläer (användaren 2026-11-09: "Kunden ska inte behöva veta hur många reläer som behövs"); elcRel() är internt.
 // Exempelpriser (Elskåpet/PRISUNDERLAG.md › Prisexempel 2026-11-09, mitt i spannet, avrundat): material × 2 + montering 1 000 kr.
-function elcPris(id){return id==='s'?5700:SV.val.has('del3')?9500:8100;}
+function elcPris(id){return id==='s'?8900:14900;}   // 2026-12-08: Stor samma pris med Del 3 (Del 3 räknas separat)
 function elcText(id){if(!elcOk(id))return !SV.bas?'Välj grundpaket först':id==='s'?'Kräver Del 1':'Kräver Del 2';if(!id)return 'Jag kopplar själv';
  if(id==='s')return 'Färdigkopplad för Del 1';const rum=SV.val.get('rum2')||0;return 'Färdigkopplad för Del 2'+(SV.val.has('del3')?' och Del 3':', Del 3 får plats senare')+(rum?' · anpassad för '+(rum+1)+' rum':'');}
 // Tidsbesparing (användaren 2026-11-12, underlag Gemensamt/Tidsbesparing.md): minuter per vecka, antaganden, ej uppmätt.
@@ -1780,14 +1780,23 @@ function tkPa(t,tid){if(!t||!t.p)return null;const m=tid.getHours()*60+tid.getMi
 // Följ ljuset (användaren 2026-11-13): på när lampan lyser. Eget schema ligger kvar som backup och gäller när ljuset
 // står på manuellt eller saknar schema. Finns inget schema alls är kanalen av, om inte På valts för hand.
 function ljusSchema(){const L=S.ljus[S.klim.bv.ljus];return L.man===null&&L.steg.length>0;}
+// Del 2 fläkt: dag/natt följer ljuset eller eget schema, som Del 1 (användaren 2026-12-06: "Del2 saknar följ ljuset på fläktarna", "Eget val som del1").
+// K.tk['f0'|'f1']: fl = Följ ljuset (standard), annars eget schema: inom tidkanalen dagflöde, utanför nattflöde. Inget schema = dagflöde dygnet runt.
+// Följ ljuset utan ljusschema: eget schema är backup, finns inget gäller ljuset som det står (som Del 1).
+const tkFlaktNy=()=>Object.assign(tkNy(),{fl:true});
+function flaktNatt(j){const t=S.klim.tk&&S.klim.tk['f'+j];if(!t||(t.fl&&(ljusSchema()||!t.p)))return arNatt();return !tkPa(t,nu());}
+function tkFlaktTxt(j){const t=S.klim.tk&&S.klim.tk['f'+j];return !t||t.fl?'Följer ljuset':t.p?'Schema '+TKP[t.p].toLowerCase():'Dag dygnet runt';}
 function tkKlim(a){const K=S.klim,t=K.tk&&K.tk[a],v=t&&t.fl&&ljusSchema()?ljusNu(S.klim.bv.ljus).p>0:tkPa(t,nu());if(v===null)return K[a];K.tkS=K.tkS||{};if(K.tkS[a]!==v){K.tkS[a]=v;K[a]=v;}return K[a];}
-sida('tkklim',{namn:'Klimat › Tidkanal',klocka:1,in(d,a){const K=S.klim;K.tk=K.tk||{};d.tmp=JSON.parse(JSON.stringify(K.tk[a]||tkNy()));},r(d,a){const t=d.tmp,av=!t.p;
- let h=H('TIDKANAL · '+(a==='bef'?'BEFUKTARE':'FLÄKT'),'Ändrar')+SEG('fl',['Eget schema','Följ ljuset'],t.fl?1:0,'left:10px;width:214px;top:40px').replace(/<div data-a/g,'<div style="font-size:13px;padding:0 4px" data-a')+SEG('p',TKP,t.p,'left:232px;right:10px;top:40px').replace(/<div data-a/g,'<div style="font-size:13px;padding:0 2px" data-a');
+sida('tkklim',{namn:'Klimat › Tidkanal',klocka:1,in(d,a){const K=S.klim;K.tk=K.tk||{};d.tmp=JSON.parse(JSON.stringify(K.tk[a]||(/^f\d$/.test(a)?tkFlaktNy():tkNy())));},r(d,a){const t=d.tmp,av=!t.p,fk=/^f\d$/.test(a);
+ let h=H('TIDKANAL · '+(a==='bef'?'BEFUKTARE':'FLÄKT'+(fk&&flaktN()>1?' '+(+a[1]+1):'')),'Ändrar')+SEG('fl',['Eget schema','Följ ljuset'],t.fl?1:0,'left:10px;width:214px;top:40px').replace(/<div data-a/g,'<div style="font-size:13px;padding:0 4px" data-a')+SEG('p',TKP,t.p,'left:232px;right:10px;top:40px').replace(/<div data-a/g,'<div style="font-size:13px;padding:0 2px" data-a');
  h+=LBL('Från',12,86)+STR('fr',klTid(t.fr),10,102,225,av)+LBL('Till',247,86)+STR('ti',klTid(t.ti),245,102,225,av);
  if(t.p===2)h+='<div class="seg ab" style="left:10px;right:10px;top:156px">'+VD.map((x,i)=>'<div data-a="vd" data-v="'+i+'" class="'+(t.vd[i]?'on':'')+'">'+x+'</div>').join('')+'</div>';
  if(t.p===3)h+=LBL('Från dag',12,148)+STR('m0',t.md[0],10,164,225)+LBL('Till dag',247,148)+STR('m1',t.md[1],245,164,225);
  if(t.p===4)h+=LBL('Från datum',12,148)+STR('a0',tkDat(t.ar[0]),10,164,225)+LBL('Till datum',247,148)+STR('a1',tkDat(t.ar[1]),245,164,225);
  const pa=t.fr===t.ti?'dygnet runt':klTid(t.fr)+'–'+klTid(t.ti),txt=['Av: '+(a==='bef'?'befuktaren':'fläkten')+' styrs bara med På/Av.','På '+pa+(t.fr===t.ti?'.':' varje dag.'),'På '+pa+' '+VD.filter((x,i)=>t.vd[i]).join(', ').toLowerCase()+'.','På '+pa+', dag '+t.md[0]+'–'+t.md[1]+' varje månad.','På '+pa+', '+tkDat(t.ar[0])+' – '+tkDat(t.ar[1])+' varje år.'][t.p];
+ if(fk){const lj='Ljus '+(S.klim.bv.ljus+1),tf=t.p?txt.replace(/^På /,'Dagflöde ')+' Nattflöde resten av tiden.':'Inget schema: dagflöde dygnet runt.';
+  h+=INFO(t.fl?'Följer ljuset: dagflöde när '+lj+' lyser, nattflöde när det är släckt. '+(ljusSchema()?'':'Ljuset har inget schema nu, backup gäller. ')+'Backup: '+(t.p?tf.charAt(0).toLowerCase()+tf.slice(1):'inget schema – ljuset gäller som det står.'):tf,'left:12px;right:12px;top:'+(t.p>1?214:156)+'px;font-size:12px');
+  return h+AVBRYT()+SPARA();}
  h+=INFO((t.fl?'Följer ljuset: på när lampan lyser. '+(ljusSchema()?'':'Ljuset har inget schema nu, backup gäller. ')+'Backup: '+(t.p?txt.charAt(0).toLowerCase()+txt.slice(1):'inget schema – av, om inte På valts för hand.'):txt+(t.p?' På/Av för hand gäller tills tidkanalen byter nästa gång.':'')),'left:12px;right:12px;top:'+(t.p>1?214:156)+'px;font-size:12px');
  return h+AVBRYT()+SPARA();
 },c(d,a,o,arg){const t=d.tmp,dd=+o.dataset.d||0;
@@ -1800,7 +1809,7 @@ sida('tkklim',{namn:'Klimat › Tidkanal',klocka:1,in(d,a){const K=S.klim;K.tk=K
 sida('borv',{namn:'Klimat › Börvärden',r(d){const b=S.klim.bv;
  return H('BÖRVÄRDEN','')+STC('td','Temperatur dag',fx(b.td)+' °C',10,42,225).replace(/<b>/,'<b style="font-size:22px">')+STC('tn','Temperatur natt',fx(b.tn)+' °C',245,42,225).replace(/<b>/,'<b style="font-size:22px">')+INFO('Fuktens börvärde sitter på Befuktare.','left:12px;right:12px;top:150px;font-size:13px')+(del2(d)?LBL('Dag när det är tänt i',194,254)+SEG('lj',['Ljus 1','Ljus 2'],b.ljus,'left:192px;right:10px;top:272px;height:40px').replace('class="seg ab','class="seg ab irad'):'')+KLAR('left:320px;width:150px;top:268px;height:44px');   // Ljus-väljaren i knappradens lucka (användaren 2026-11-28: överlappade Temperatur natt)
 },c(d,a,o){const b=S.klim.bv,dd=+o.dataset.d;if(a==='td')b.td=clamp(b.td+dd*.5,10,35);if(a==='tn')b.tn=clamp(b.tn+dd*.5,10,35);if(a==='fd')b.fd=clamp(b.fd+dd,20,90);if(a==='fn')b.fn=clamp(b.fn+dd,20,90);if(a==='lj')b.ljus=+o.dataset.v;}});
-sida('flakt',{namn:'Klimat › Fläkt',live:1,in(d,arg){if(arg!=null&&arg!=='')d.fv=+arg;},r(d){if(flaktN()<2)d.fv=0;const f=d.fv?S.klim.flakt2:S.klim.flakt,natt=arNatt(),mi=d.fv?f.min:S.inst.area*.35;
+sida('flakt',{namn:'Klimat › Fläkt',live:1,in(d,arg){if(arg!=null&&arg!=='')d.fv=+arg;},r(d){if(flaktN()<2)d.fv=0;const f=d.fv?S.klim.flakt2:S.klim.flakt,natt=flaktNatt(d.fv),mi=d.fv?f.min:S.inst.area*.35;
  // Användaren 2026-11-29: byte av fläkt högst upp som på ljussidorna (där Ljus 1/2 ligger överst). Sidan är full, så väljaren sitter i rubrikraden.
  const fvH=flaktN()>1?[0,1].map(i=>'<span class="hk'+(d.fv===i?' gn2':'')+'" data-a="fv" data-v="'+i+'">Fläkt '+(i+1)+'</span>').join(''):'';
  let h=H('FLÄKT',fvH)+''+LBL('Styrning',12,38)+LBL('Ström',247,38)/* förut Kontaktor (användaren 2026-11-28) */+SEG('lage',['Auto','Manuell'],f.lage,'left:10px;width:225px;top:54px')+SEG('kont',['På','Av'],f.kont,'left:245px;width:225px;top:54px');
@@ -1812,6 +1821,7 @@ sida('flakt',{namn:'Klimat › Fläkt',live:1,in(d,arg){if(arg!=null&&arg!=='')d
   return h+INFO(f.felStyr?'Varmt och stiger: +2 %/min. Sjunker eller under börvärdet: -2 %/min.':'Utan flödesgivare går fläkten på fast varv (Vid givarfel %).','left:12px;right:12px;top:250px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis')+KLAR('left:330px;width:140px;top:266px;height:44px');}
  [['fd','Flöde dag',lv(f.fd)],['fn','Flöde natt',lv(f.fn)],['man','Manuellt varv %',f.man],['min','Lägsta flöde',lv(f.min)],['max','Högsta flöde',lv(f.max)],['fel','Vid givarfel %',f.fel]].forEach(([a,t,v],i)=>{const x=10+(i%3)*156,y=124+Math.floor(i/3)*66;h+=(a==='fel'?SEG('fstyr',['Fast varv','Temp'],f.felStyr,'left:'+x+'px;width:146px;top:'+(y-8)+'px;height:22px;padding:2px;box-sizing:border-box'):LBL(t,x+2,y))+STR(a,v,x,y+16,146);});   // valet vid givarfel i rutans rubrik, alltid synligt (användaren 2026-11-28)
  // Fläkt 1/Fläkt 2 som stor väljare i knappradens lucka (användaren 2026-11-28: otydligt var man byter); texten om minimiflödet ovanför knapparna.
+ h+='<div class="btn ab" data-a=">tkklim" data-arg="f'+d.fv+'" style="left:192px;width:132px;top:272px;height:40px;font-size:13px">⏱ '+tkFlaktTxt(d.fv)+'</div>';   // dag/natt: Följ ljuset / eget schema (2026-12-06)
  return h+INFO('Flödet hålls aldrig under minimiflödet (Inställningar › Utrymme).','left:12px;right:12px;top:250px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis')+KLAR('left:330px;width:140px;top:266px;height:44px');
 },c(d,a,o){if(a==='fv'){d.fv=+o.dataset.v;return;}const f=d.fv?S.klim.flakt2:S.klim.flakt,dd=+o.dataset.d;if(a==='lage')f.lage=+o.dataset.v;if(a==='kont'){const v=+o.dataset.v;if(v===1&&f.kont!==1)return bekrafta(d,'Stänga av fläkten?','Strömmen till fläkten bryts och ventilationen står still. Temperatur och fukt kan stiga snabbt.','Stäng av',()=>{f.kont=1;});f.kont=v;}
  const st=v=>v<100?.5:v<1000?5:v<10000?50:500;   // max 50 m³/s = 50 000 L/s (användaren 2026-11-28, förut 10 m³/s 2026-11-21); steget växer med värdet
@@ -4513,9 +4523,9 @@ sida('naring',{namn:'Näring',plan:1,live:1,r(d){const N=S.n,ut=N.ph<N.ph1||N.ph
 },c(d,a){if(a==='odl')odlKnapp(d);}});
 
 // Trend: gemensam logg på del 2:s SD-kort.
-const TSER=[['ec','EC','mS/cm',1.0,1.6,'#2f8cff'],['ph','pH','',5.4,6.6,'#b06cff'],['t','Temp','°C',16,30,'#ff8a3d'],['f','Fukt','%',40,80,'#3dc8c8'],['co2','CO2','ppm',400,1200,'#9bd14b'],['lj','Ljus','%',0,100,'#ffd23d']];
+const TSER=[['ec','EC','mS/cm',1.0,1.6,'#2f8cff'],['ph','pH','',5.4,6.6,'#b06cff'],['t','Temp','°C',16,30,'#ff8a3d'],['f','Fukt','%',40,80,'#3dc8c8'],['co2','CO2','ppm',400,1600,'#9bd14b'],['lj','Ljus','%',0,100,'#ffd23d']];
 function trendVarde(k,h){const S1=Math.sin,dag=((h%24)+24)%24,pa=Math.min(1,Math.max(0,dag-6))*Math.min(1,Math.max(0,24-dag)),mix=(a,b)=>b+(a-b)*pa,s=x=>S1(x*1.7)*.5+S1(x*.37)*.5;
- return k==='ec'?ecBor()+.06*s(h/5)-.0015*(h%12):k==='ph'?5.95+.12*s(h/3)+.004*(h%12):k==='t'?mix(S.klim.bv.td,S.klim.bv.tn)+.7*s(h/2):k==='f'?mix(S.klim.bv.fd,S.klim.bv.fn)+3*s(h/2.5):k==='co2'?mix(780,520)+60*s(h/4):100*pa;}
+ return k==='ec'?ecBor()+.06*s(h/5)-.0015*(h%12):k==='ph'?5.95+.12*s(h/3)+.004*(h%12):k==='t'?mix(S.klim.bv.td,S.klim.bv.tn)+.7*s(h/2):k==='f'?mix(S.klim.bv.fd,S.klim.bv.fn)+3*s(h/2.5):k==='co2'?(harVal('co2')?mix(S.klim.co2s.bv,480)+40*s(h/4):450+25*s(h/4)):100*pa;}
 sida('trend',{namn:'Trend',plan:1,live:1,in(d){if(!d.tr)d.tr={p:0,v:{ec:1,ph:1}};},r(d){const t=d.tr,hh=t.p===2?Math.max(24,dagNu()*24):t.p?168:24,lab=t.p===2?'Allt sparat · '+Math.max(1,dagNu())+' d':t.p?'7 dygn':'24 timmar',W=460,Hh=170,x0=10,y0=70;
  let h=H('TREND',lab)+'<div class="ab" style="left:10px;right:10px;top:38px;display:flex;gap:6px">'+TSER.map(s=>'<div class="chip" data-a="tv" data-v="'+s[0]+'" style="cursor:pointer;'+(t.v[s[0]]?'background:'+s[5]+';color:#000':'opacity:.55')+'">'+s[1]+'</div>').join('')+'</div>';
  let svg='<svg class="ab" style="left:'+x0+'px;top:'+y0+'px" width="'+W+'" height="'+Hh+'" viewBox="0 0 '+W+' '+Hh+'"><rect width="'+W+'" height="'+Hh+'" rx="10" fill="var(--panel)"/>';
@@ -4537,7 +4547,16 @@ sida('n3stopp',{namn:'Inställningar › Näring vid stopp',plan:1,in(d){d.tmp={
 <script>// ===== Engelska (Inställningar › Språk). Demon skrivs på svenska; i engelskt läge byts texten i DOM:en
 // mot ordlistan nedan. Längsta frasen vinner, så hela meningar översätts före enstaka ord.
 // Firmware har egna språkfiler; den här listan gäller bara demon. Rad: svenska<TAB>engelska.
-const EN_RADER=`0–1000 cm (10 m). 0 = ingen kruka. Tryck på värdet för att skriva in det.	0–1000 cm (10 m). 0 = no pot. Tap the value to type it in.
+const EN_RADER=`Följer ljuset	Follows the light
+Dag dygnet runt	Day around the clock
+Schema dygn	Schedule daily
+Schema vecka	Schedule weekly
+Schema månad	Schedule monthly
+Schema år	Schedule yearly
+Inget schema: dagflöde dygnet runt.	No schedule: day flow around the clock.
+inget schema – ljuset gäller som det står.	no schedule – the light applies as it is.
+Nattflöde resten av tiden.	Night flow the rest of the time.
+0–1000 cm (10 m). 0 = ingen kruka. Tryck på värdet för att skriva in det.	0–1000 cm (10 m). 0 = no pot. Tap the value to type it in.
 0–1000 cm (10 m)	0–1000 cm (10 m)
 KRUKDJUP	POT DEPTH
 Bara siffror	Digits only
