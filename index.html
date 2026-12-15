@@ -689,7 +689,8 @@ function skarmDag(k){const L=S.ljus[k];if(!L.steg.length)return false;/* utan ti
 function skarmNatt(){if(!S)return false;for(let k=0;k<(LAGE.konf==='d1'?1:2);k++)if(skarmDag(k))return false;return arNatt();}
 
 // ===== Bevattning =====
-const FYLL=10/60,TOM=10/60,EFTER=15,TIDF=.1;   // TIDF: ståtid och efterdränering går 10 gånger fortare i demon (användaren 2026-11-27: "ta bort en decimal på tiderna, så 2 min blir 20 sekunder")
+const FYLL=10/60,TOM=10/60,EFTER=15,TIDF=.1;   // EFTER används inte sedan 2026-12-14 (efterdränering till nästa bevattning, b.dran)
+   // TIDF: ståtid och efterdränering går 10 gånger fortare i demon (användaren 2026-11-27: "ta bort en decimal på tiderna, så 2 min blir 20 sekunder")
    // EFTER: efterdränering i min efter tömningen (2026-11-27) · FYLL 10 s i demon (användaren 2026-11-27: "låt det bli klart på 10 sekunder"; förut 3 min) · TOM 10 s ("tömning också 10 sek", förut 4 min). I firmware styr nivågivarna.
 function bevPeriod(b){return ((b.iv[0]*24+b.iv[1])*60+b.iv[2])*60000;}
 function korLangd(b){return FYLL+(b.star[0]*60+b.star[1])*TIDF+TOM;}
@@ -706,7 +707,9 @@ function bevText(b,i){
  if(b.fas==='fyller')return 'Pump 1 fyller · har gått '+g+' min';
  // Efterfyllning/eftertömning (användaren 2026-11-27): nivån i matartanken jämnar ut sig mot krukorna efter att pumpen stannat.
  if(b.fas==='star')return g>=1&&g<2?'Pump 1 fyller på (1) · nivån sjönk när krukorna fylldes':'Vattnet står · '+langS((b.star[0]*60+b.star[1])*TIDF-g)+' kvar';
- if(b.fas==='tommer')return g<TOM?'Pump 2 tömmer · har gått '+g+' min':g>=TOM+.2&&g<TOM+.3?'Pump 2 tömmer igen (1) · vatten rann tillbaka från krukorna':'Efterdränering · '+langS(TOM+EFTER*TIDF-g)+' kvar · pump 2 tömmer igen vid behov';
+ if(b.fas==='tommer')return 'Pump 2 tömmer · har gått '+g+' min';
+ // Efterdränering till nästa bevattning, bara när bevattningen är igång (användaren 2026-12-14: "tills nästa bevattning går", "När systemet är AV så ska det var AV").
+ if(p2Igen(b))return 'Pump 2 tömmer igen (1) · vatten rann tillbaka från krukorna';
  if(b.fas==='ko')return 'Väntar tills plats A är klar';
  if(b.fas==='vantN')return n1()?'Stoppad · näringstanken är nästan tom (N1)':'Väntar på näringen · '+naringText();
  if(b.fas==='pausad')return 'Pausad av larm · kvittera först';
@@ -715,7 +718,9 @@ function bevText(b,i){
  return 'Väntar · nästa bevattning '+om(b.nasta-S.ms);
 }
 // tvinga: Kalibrera nu efter frågan "Kalibrera ändå?" (2026-10-30) väntar inte på näringen.
-function bevStarta(i,tvinga){const b=S.bev.P[i];b.hopp=0;if(!tvinga&&window.naringHindrar&&naringHindrar()){b.fas='vantN';return;}if(S.bev.tva&&annanKor(i)){b.fas='ko';return;}b.fas='fyller';b.t0=S.ms;}
+// P2 tömmer igen under efterdräneringen – samma villkor för text och driftbild (användaren 2026-12-15 "Ja, rätta demon")
+function p2Igen(b){if(b.fas!=='vantar'||!S.bev.kor||!b.dran)return false;const e=(S.ms-b.dran)/60000;return e>=.2&&e<.3;}
+function bevStarta(i,tvinga){const b=S.bev.P[i];b.hopp=0;b.dran=0;if(!tvinga&&window.naringHindrar&&naringHindrar()){b.fas='vantN';return;}if(S.bev.tva&&annanKor(i)){b.fas='ko';return;}b.fas='fyller';b.t0=S.ms;}
 function bevSim(){
  const n=platsN();
  for(let i=0;i<n;i++){const b=S.bev.P[i],g=(S.ms-b.t0)/60000;
@@ -727,7 +732,7 @@ function bevSim(){
   else if(b.fas==='vantN'&&!naringHindrar()){b.fas='fyller';b.t0=S.ms;}
   else if(b.fas==='fyller'&&g>=FYLL){b.fas='star';b.t0=S.ms;S.bev.hog=true;S.bev.lag=false;}
   else if(b.fas==='star'&&g>=(b.star[0]*60+b.star[1])*TIDF){b.fas='tommer';b.t0=S.ms;}
-  else if(b.fas==='tommer'&&g>=TOM+EFTER*TIDF){b.fas='vantar';S.bev.hog=false;S.bev.lag=true;if(window.bevForlustMatt)bevForlustMatt(S.bev.P.indexOf(b));if(window.returKlar)returKlar();}
+  else if(b.fas==='tommer'&&g>=TOM){b.fas='vantar';b.dran=S.bev.kor?S.ms:0;S.bev.hog=false;S.bev.lag=true;if(window.bevForlustMatt)bevForlustMatt(S.bev.P.indexOf(b));if(window.returKlar)returKlar();}
  }
 }
 function bevNasta(i){const b=S.bev.P[i];b.nasta=b.tl?foreStart(b):S.ms+bevPeriod(b);}
@@ -1039,6 +1044,7 @@ function sim(dt){
  if(sistDag&&dg!==sistDag)ljusDygn();
  sistDag=dg;
  bevSim();
+ if(window.hlFolj)hlFolj();   // händelseloggen (2026-12-14)
  const K=S.klim,natt=arNatt(),r=()=>Math.random()-.5;
  const mt=natt?K.bv.tn:K.bv.td,mf=natt?K.bv.fn:K.bv.fd;
  // Lampvärme (användaren 2026-11-28: "när vi tänder lamporna så borde temperaturen öka sakta som på riktigt"): upp till +3 °C
@@ -1056,9 +1062,11 @@ function sim(dt){
   C.t90=hog?(C.t90??S.ms):null;const tio=C.t90!=null&&S.ms-C.t90>=600000,e=K.t-mt;
   if(tio&&C.trend>0)C.jagStopp=true;   // A: fläkten har varvat upp i 10 min men temperaturen stiger – sluta jaga, AC:n tar över
   if(e<=.2)C.jagStopp=false;
-  C.tl=harVal('tilluft')?K.ute:null;C.uteVarm=C.tl!=null&&C.tl>=K.t-.5;   // B: tilluftsgivaren ser att uteluften inte kan kyla
+  const tlN=harVal('tilluft')?(LAGE.antal&&LAGE.antal.get('tilluft'))||1:0;   // givare 1 sitter i fläkt 1:s intag, givare 2 i fläkt 2:s (2026-12-08)
+  C.tl=tlN?K.ute:null;C.uteVarm=C.tl!=null&&C.tl>=K.t-.5;   // B: tilluftsgivaren ser att uteluften inte kan kyla
+  C.tl2=tlN>1&&nF>1?K.ute:null;C.uteVarm2=C.tl2!=null&&C.tl2>=K.t-.5;   // fläkt 2 med egen givare
   C.torr=K.f<mf-K.befl.glapp/2&&K.befl.pa;   // för torrt trots befuktaren: fläkten mot minimum
-  C.e5=e5;C.kylaOk=e>=1&&(tio&&C.trend>=0||C.jagStopp||C.uteVarm||e5||C.torr);}
+  C.e5=e5;C.kylaOk=e>=1&&(tio&&C.trend>=0||C.jagStopp||C.uteVarm||C.uteVarm2||e5||C.torr);}
  K.ac.bv=mt;   // AC:n styr mot klimatets börvärde som gäller nu, dag eller natt (användaren 2026-11-28: förut låst 24,0 °C)
  K.ac.ar+=(K.ac.bv+0.8-K.ac.ar)*.01+r()*.01;
  // AC:ns drift (användaren 2026-11-28: grönt = rätt temp, blått kyler, rött värmer). Rumstemperaturen mot AC:ns börvärde med
@@ -1081,7 +1089,7 @@ function sim(dt){
    // mellan golvet och taket (L/s per m² odlingsyta); +1,5 °C ger taket. Över det i 5 min stänger co2Auto ventilen och fläkten blir fri.
    if(LAGE.del2&&co2){const e=K.t-mt,ef=K.f-mf;let u=Math.max(0,e)/1.5;if(ef>0)u=Math.max(u,ef/10);m=g0+Math.min(1,u)*(tak-g0);}
    if(LAGE.del2&&!co2){const C=K.samv||{},g=j?F.min:Math.max(F.min,S.inst.area*.35),sp=F.max-g,e=K.t-mt,ef=K.f-mf;   // temperaturen: +2 °C ger högsta flöde, under börvärdet mot minimum
-    let u=e*sp/2;if(ef>0)u=Math.max(u,ef/10*sp);m+=u;if(C.torr||C.jagStopp||C.uteVarm||K.ac.drift===1)m=g;}   /* fläkt 1 varvas ned till minimum medan CO2 doseras (krav 16) */if(harVal('co2')&&K.co2>=5000)m=F.max;   /* 5000 ppm: alla fläktar i Auto på max (personsäkerhet) */F.flode+=(clamp(m,j?F.min:Math.max(F.min,S.inst.area*.35),F.max)-F.flode)*.05;F.pct=clamp(Math.round(F.flode/F.max*100),0,100);}
+    let u=e*sp/2;if(ef>0)u=Math.max(u,ef/10*sp);m+=u;if(C.torr||C.jagStopp||(j?C.uteVarm2:C.uteVarm)||K.ac.drift===1)m=g;}   /* fläkt 1 varvas ned till minimum medan CO2 doseras (krav 16) */if(harVal('co2')&&K.co2>=5000)m=F.max;   /* 5000 ppm: alla fläktar i Auto på max (personsäkerhet) */F.flode+=(clamp(m,j?F.min:Math.max(F.min,S.inst.area*.35),F.max)-F.flode)*.05;F.pct=clamp(Math.round(F.flode/F.max*100),0,100);}
  else{F.pct=F.man;F.flode+=(F.man/100*F.max-F.flode)*.05;}});   // varv % mot fläktens högsta flöde (2026-11-21, max 10 m³/s)
  if(S.larm.some(l=>l.kod==='E5'&&!l.klar))K.flakt.flode=0;
  K.befl.pa=K.befl.lage===1||(K.befl.lage===0&&K.f<mf-K.befl.glapp/2);
@@ -1129,7 +1137,7 @@ function demoTom(){S.ljus.forEach(L=>{L.steg=[];L.man=null;});S.bev.kor=false;S.
 // system så får man anpassa"). Gäller när man väljer Del 2 eller Del 2 + Del 3 direkt. Inte med: extra rum (expansionskort) och
 // det som kräver del 3 när del 3 inte ingår. Två fläktar och två platser.
 function allaTillval(konf){const ut=new Set(['rum2','rum2d3','tomv']);if(konf!=='d23')['del3','fyllv','tompump','arm'].forEach(x=>ut.add(x));
- LAGE.val=new Set(TILLVAL.filter(t=>!ut.has(t.id)).map(t=>t.id));LAGE.antal=new Map([...LAGE.val].map(id=>[id,id==='flakt'?2:1]));LAGE.alla=true;}
+ LAGE.val=new Set(TILLVAL.filter(t=>!ut.has(t.id)).map(t=>t.id));LAGE.antal=new Map([...LAGE.val].map(id=>[id,id==='flakt'||id==='tilluft'?2:1]));   /* alla tillval: 2 fläktar och 2 tilluftsgivare (2026-12-08) */LAGE.alla=true;}
 function starta(konf){
  if((!LAGE.val||LAGE.alla)&&(konf==='d2'||konf==='d23'))allaTillval(konf);
  LAGE.konf=konf;LAGE.d3skarm=false;LAGE.d4=false;LAGE.del2=konf==='d2'||konf==='d23';LAGE.del3=konf==='d3'||konf==='d23';
@@ -1190,7 +1198,7 @@ function initSida(){
   if(b.dataset.sdi&&typeof sdKortI==='function'){sdKortI();ENH.forEach(rita);}
   if(b.dataset.larm){const k=b.dataset.larm;if(k==='N6'&&typeof sdLogg==='function'){const sd=sdLogg();sd.anv=.96;sd.over=false;}const l=S.larm.find(x=>x.kod===k&&!x.klar);if(!l)larm(k);else if(!l.borta){l.borta=true;ENH.forEach(rita);}}
   if(b.dataset.fb){['p1','p2','p3','p5','gPu','gPh','gEc','fyll','xkc','sadd'].forEach(k=>S.fb[k]=1);ENH.forEach(rita);}
-  if(b.dataset.strom){S.strom=true;stromBev();uppstart();}
+  if(b.dataset.strom){S.strom=true;if(window.hlLogg)hlLogg('OMST','Omstart efter strömavbrott','tiden okänd tills den ställts · '+(S.bev.P[0].fas==='fyller'?'ny hel bevattning':S.bev.P[0].fas==='star'||S.bev.P[0].fas==='tommer'?'tömmer':'väntar som förut'));stromBev();uppstart();}
   if(b.dataset.batt){S.batt.start=S.ms-BATT_AR;S.batt.visad=0;}
   if(window.jordSimKnapp&&jordSimKnapp(b))return;
   if(b.dataset.acx){S.acSaknas=!S.acSaknas;b.classList.toggle('on',S.acSaknas);ENH.forEach(rita);}
@@ -1257,7 +1265,8 @@ const TILLVAL=[
   tillfor:'Systemet styr AC:n som en del av klimatregleringen.',tarbort:'Att ställa in AC:n med fjärrkontrollen dag och natt, och att AC och fläkt arbetar mot varandra.'},
  {id:'acr',namn:'AC-modul (IR) · trådlös',text:'Samma modul med solcell och radio, ingen kabel. Flera AC i samma rum på olika platser. Högst 100.',pris:890,antal:1,max:100,enh:'st',
   tillfor:'Systemet styr AC:n trådlöst, även där ingen kabel når.',tarbort:'Att dra kabel till AC:n, och att ställa in den med fjärrkontrollen.'},
- {id:'tilluft',namn:'Tilluftsgivare',text:'Temperatur och fukt i fläktens intag. Då vet systemet direkt om uteluften kan kyla. En per rum.',pris:490,antal:1,max:1,perRum:1,enh:'st',   // exempelpris (2026-11-28), modell ej vald
+ {id:'tilluft',namn:'Tilluftsgivare',text:'Temperatur och fukt i fläktens intag. Då vet systemet direkt om uteluften kan kyla. En per fläkt som tar in uteluft.',pris:490,antal:1,max:1,perRum:1,perFlakt:1,enh:'st',   // 2026-12-08: en per fläkt (användaren: "vi har 2 fläktar ... borde det gå att ha 2"), +1 när Fläkt 2 är vald
+    // exempelpris (2026-11-28), modell ej vald
   tillfor:'AC:n tar över direkt när uteluften är för varm för att kyla.',tarbort:'Att fläkten först varvar upp i onödan en varm dag.'},
  {id:'co2',namn:'CO2-styrning',text:'CO2-givare och på/av för CO2. Sparar ca 1 % till. En per rum.',pris:990,antal:1,max:1,perRum:1,enh:'st',   // en per rum: Del 2 och expansionskort (2026-11-21)
   tillfor:'Mätning av CO2 och automatisk tillsats när ljuset är tänt.',tarbort:'Att mäta och vrida på CO2-ventilen själv, och att CO2 släpps ut i onödan när fläkten går för fullt.'},
@@ -1294,6 +1303,7 @@ const TILLVAL=[
   rek:'Vi rekommenderar Fjärråtkomst (VPN-box) tillsammans med kameran. Bilderna från odlingen når då mobilen krypterat, utan öppna portar i routern och utan molntjänst.'}];
 // Antal rum = antal Del 2 + expansionskort (2026-11-21). Tak för tillval per rum.
 function rumN(){return (SV.bas&&SV.bas!=='d1'?SV.basN:1)+(SV.val.get('rum2')||0);}
+function tvTak(t){return t.max*rumN()+(t.perFlakt&&(SV.val.get('flakt')||0)>=2?1:0);}   // tak per rum; tilluftsgivaren +1 med Fläkt 2 (2026-12-08)
 function tvSum(t,n){return t.prisN?t.prisN(n):tvPris(t)*n;}
 function tvPris(t){return t.prisStor&&SV.bas!=='d1'?t.prisStor:t.pris;}
 // Elcentral (användaren 2026-11-09: "valet Elcentral för Del1 eller Del2 eller Del3 eller Del2 med Del3"): egen produkt,
@@ -1388,7 +1398,7 @@ const SV={bas:null,basN:1,val:new Map(),info:null,el:'',km:kmAv(660),kp:660,res:
   el.innerHTML=h;
   const km=$('#svkm');if(km)km.oninput=()=>{SV.kp=+km.value;SV.km=kmAv(SV.kp);$('#svkmv').textContent=kmText(SV.km);$('#svrest').textContent=resText();$('#svspar').innerHTML=sparSpann();};
   el.onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
-   const rensa=()=>TILLVAL.forEach(t=>{if(t.kraver&&!t.kraver.every(k=>SV.val.has(k)))SV.val.delete(t.id);if(t.maxAv&&SV.val.has(t.id))SV.val.set(t.id,Math.min(SV.val.get(t.id),SV.val.get(t.maxAv)||1));if(t.perRum&&SV.val.has(t.id))SV.val.set(t.id,Math.min(SV.val.get(t.id),t.max*rumN()));});
+   const rensa=()=>TILLVAL.forEach(t=>{if(t.kraver&&!t.kraver.every(k=>SV.val.has(k)))SV.val.delete(t.id);if(t.maxAv&&SV.val.has(t.id))SV.val.set(t.id,Math.min(SV.val.get(t.id),SV.val.get(t.maxAv)||1));if(t.perRum&&SV.val.has(t.id))SV.val.set(t.id,Math.min(SV.val.get(t.id),tvTak(t)));});
    if(b.dataset.b){SV.basN=clamp(SV.basN+ +b.dataset.b,1,99);rensa();}   // färre Del 2 → tak per rum följer (2026-11-21)   // grundpaketet tas aldrig bort med minus (tillvalen skulle följa med)
    else if(b.dataset.r){SV.res=clamp(SV.res+ +b.dataset.r,0,14);}
    else if(b.dataset.e!==undefined){SV.el=b.dataset.e;}
@@ -1398,7 +1408,7 @@ const SV={bas:null,basN:1,val:new Map(),info:null,el:'',km:kmAv(660),kp:660,res:
     // Antal följer hårdvaran (användaren 2026-11-14): ESP-NOW på del 2 klarar 20 parade enheter, delas av jordgivare och kameror.
     // Antal (användaren 2026-11-14): kabel-AC 5 och jordgivare 16 per rum (varje expansionskort = eget rum med egen buss och radio);
     // trådlös AC och kameror högst 100 (ESP-NOW-bandbredd: 300 s / 3 s per bild).
-    const radio=id=>t.perRum?t.max*rumN():99999;if(SV.val.get(t.id)+ +b.dataset.d<1){SV.val.delete(t.id);rensa();SV.rita();return;}   // – vid 1 = ta bort (ångra)
+    const radio=id=>t.perRum?tvTak(t):99999;if(SV.val.get(t.id)+ +b.dataset.d<1){SV.val.delete(t.id);rensa();SV.rita();return;}   // – vid 1 = ta bort (ångra)
     SV.val.set(t.id,clamp(SV.val.get(t.id)+ +b.dataset.d,1,t.perRum?radio(t.id):Math.min(mx,radio(t.id))));rensa();}
    else if(b.dataset.t){const id=b.dataset.t;SV.val.has(id)?SV.val.delete(id):SV.val.set(id,1);if(SV.val.has(id)&&id==='tompump')SV.val.delete('tomv');if(SV.val.has(id)&&id==='tomv')SV.val.delete('tompump');rensa();}   // tömning: pump eller ventil (2026-11-21)
    else if(b.dataset.x==='tb'){el.hidden=true;$('#valj').hidden=false;return;}
@@ -1482,7 +1492,7 @@ function d1Prickar(pp,t){let h='';const fas=(t/1000*22)%11;
    if((x>56&&x<116&&y>189&&y<207)||(x>359&&x<450&&y>183&&y<213))continue;                            // inte på pumpskyltarna
    h+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="2"/>';}});return h;}
 function d1Drift(d){
- const l=ljusInfo(0),nb=bevKort(),b=S.bev.P[0],p1=b.fas==='fyller',p2=b.fas==='tommer',flk=tkKlim('flk'),bef=tkKlim('bef');   // ingen tid i HTML: sidan ritas bara om när något ändras, annars tappas klicken (2026-11-30)
+ const l=ljusInfo(0),nb=bevKort(),b=S.bev.P[0],p1=b.fas==='fyller',p2=b.fas==='tommer'||p2Igen(b),flk=tkKlim('flk'),bef=tkKlim('bef');   // ingen tid i HTML: sidan ritas bara om när något ändras, annars tappas klicken (2026-11-30)
  const tx=(x,y,txt,st)=>'<div style="position:absolute;left:'+x+'px;top:'+y+'px;white-space:nowrap;font-size:12px;color:#E6EFE9;'+(st||'')+'">'+txt+'</div>';
  const yta=(x,y,w,h,a)=>'<div data-a="'+a+'" style="position:absolute;left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px;cursor:pointer"></div>';
  let h='<div class="ab d1drift" style="left:0;top:37px;width:480px;height:230px;overflow:hidden;background:#020805">';
@@ -1514,7 +1524,7 @@ function d1Drift(d){
 let d1Senast=0;
 setInterval(()=>{const L=document.querySelectorAll('.d1drift');if(!L.length||!S){d1Senast=0;return;}
  const t=performance.now(),dt=d1Senast?Math.min(.2,(t-d1Senast)/1000):0;d1Senast=t;
- const l=ljusInfo(0),p=clamp((l.p||0)/100,0,1),b=S.bev.P[0],pp=[b.fas==='fyller',b.fas==='tommer'],flk=tkKlim('flk'),bef=tkKlim('bef');
+ const l=ljusInfo(0),p=clamp((l.p||0)/100,0,1),b=S.bev.P[0],pp=[b.fas==='fyller',b.fas==='tommer'||p2Igen(b)],flk=tkKlim('flk'),bef=tkKlim('bef');
  D1D.bf+=((flk?1.3:0)-D1D.bf)*(1-Math.exp(-dt/(flk?.6:2.5)));if(!flk&&D1D.bf<.02)D1D.bf=0;D1D.blad=(D1D.blad+D1D.bf*360*dt)%360;
  pp.forEach((on,i)=>{if(on)D1D.rot[i]=(D1D.rot[i]+720*dt)%360;});
  D1D.niva+=(anlNiva(b)-D1D.niva)*(1-Math.exp(-dt/.5));
@@ -1751,9 +1761,9 @@ sida('klim',{namn:'Klimat',live:1,r(d){
  }else{const natt=arNatt();
   // Klickbara rutor (användaren 2026-11-28): allt klimat i ett fönster, knapparna under borttagna. Temperatur → Börvärden,
   // Fukt → Befuktare, CO2 → CO2, Fläkt → Fläkt (rätt fläkt), AC → AC. Ej anslutet tillval: gråad ruta utan tryck.
-  const Z=(c,r,w,a,arg,lbl,v,info,ej)=>'<div class="card ab"'+(ej?'':' data-a="'+a+'"'+(arg!=null?' data-arg="'+arg+'"':''))+' style="left:'+(10+c*155)+'px;top:'+(42+r*110)+'px;width:'+(w*155-6)+'px;height:104px;padding:8px 10px;box-sizing:border-box;overflow:hidden;white-space:nowrap;'+(ej?'opacity:.45;cursor:default':'cursor:pointer')+'"><div class="lbl">'+lbl+(ej?'':' ›')+'</div><div class="v30" style="margin-top:8px">'+v+'</div><div class="info" style="margin-top:6px;font-size:12px;overflow:hidden;text-overflow:ellipsis">'+info+'</div></div>';
+  const Z=(c,r,w,a,arg,lbl,v,info,ej)=>'<div class="card ab"'+(ej?'':' data-a="'+a+'"'+(arg!=null?' data-arg="'+arg+'"':''))+' style="left:'+(10+c*155)+'px;top:'+(42+r*110)+'px;width:'+(w*155-6)+'px;height:104px;padding:8px 10px;box-sizing:border-box;overflow:hidden;white-space:nowrap;'+(ej?'opacity:.45;cursor:default':'cursor:pointer')+'"><div class="lbl">'+lbl+(ej?'':' ›')+'</div><div class="v30" style="margin-top:'+(info.includes('\n')?4:8)+'px">'+v+'</div>'+info.split('\n').map((t,i)=>'<div class="info" style="margin-top:'+(i?2:info.includes('\n')?4:6)+'px;font-size:12px;overflow:hidden;text-overflow:ellipsis">'+t+'</div>').join('')+'</div>';   /* två rader info: \n (2026-12-09, utetemperaturen på egen rad) */
   const A=K.ac,dr=A.drift==null?-1:A.drift,fn=flaktN(),fl=harVal('flakt'),fz=(f,n)=>f.kont===1?'Av':'<i style="font-style:normal;font-variant-numeric:tabular-nums">'+lpsN(f.flode)+'</i><i style="font-style:normal;font-size:.7em">'+lpsU(f.flode)+'</i>',   /* enheten mindre så att 50,0 m³/s ryms (2026-11-28) */fb=f=>f.lage===1?'Manuellt '+f.man+' %':'Börvärde '+lps(natt?f.fn:f.fd);   // ärvärde stort, börvärde under (användaren 2026-11-28)
-  h+=Z(0,0,1,'>borv',null,'Temperatur',fx(K.t)+' °C','Börvärde '+fx(natt?K.bv.tn:K.bv.td)+' °C'+(harVal('tilluft')?' · ute '+fx(K.ute??18)+' °C':''))+
+  h+=Z(0,0,1,'>borv',null,'Temperatur',fx(K.t)+' °C','Börvärde '+fx(natt?K.bv.tn:K.bv.td)+' °C'+(harVal('tilluft')?'\nUte '+fx(K.ute??18)+(K.samv&&K.samv.tl2!=null?' / '+fx(K.ute??18):'')+' °C':''))   /* ute på egen rad (användaren 2026-12-09: "Ja, egen rad") */+
    Z(1,0,1,'>befukt',null,'Fukt',Math.round(K.f)+' %','Börvärde '+(natt?K.bv.fn:K.bv.fd)+' %')+
    Z(2,0,1,'>co2',null,'CO2',harVal('co2')?Math.round(K.co2)+' ppm':'–',harVal('co2')?'Börvärde '+K.co2s.bv+' ppm':'Ej ansluten',!harVal('co2'))+
    (fn>1&&fl?Z(0,1,1,'>flakt',0,'Fläkt 1',fz(K.flakt),fb(K.flakt))+Z(1,1,1,'>flakt',1,'Fläkt 2',fz(K.flakt2),fb(K.flakt2))
@@ -1856,9 +1866,9 @@ function ikatRader(k,d){const I=S.inst,W=I.wifi,R={
   skarm:['>skarm','Skärm','Släcks efter '+I.slack+' s'],sprak:['>sprak','Språk',SPRAK[I.sprak][0]],tid:['>tid','Datum och tid',datum()+' '+klockan()],
   wifi:['>wifi','Wifi',W.ans?'✓ '+W.namn:'Inte anslutet · tryck för att välja'],mobil:['>mpara','Mobiler',MOB().enh.length?mobilRad():'Ingen kopplad · tryck för att koppla'],komm:['>komm','Kommunikation',LAGE.del3?'RS-485 · del 3 ansluten':'RS-485 · inga enheter'],
   utb:['>utb','Systemutbyggnad',EXP.filter(expVald).filter(e=>expPa(e[0])).length+' av '+EXP.filter(expVald).length+' moduler'],
-  sdkort:['>sdkort','SD-kort','87 % ledigt'],sysinfo:['>sysinfo','Systeminfo','Drifttid '+drifttid()],instr:['>instr','Instruktioner','Användarmanualen']};
+  sdkort:['>sdkort','SD-kort','87 % ledigt'],hlogg:['>hlogg','Händelselogg',(S.hlogg||[]).length+' händelser'],sysinfo:['>sysinfo','Systeminfo','Drifttid '+drifttid()],instr:['>instr','Instruktioner','Användarmanualen']};
  const L=del2(d)?{klimat:['utrymme',harVal('ac')&&'acprof',harVal('ac')&&I.acprof===ACPROF.length&&'acmod','flakt'],sens:['givare'],larm:['lg_bev','lg_klim'],bev:['pumpar','pkal',harVal('platsB')&&'platser','utr',harVal('jord')&&'jord'],ljus:['ljus','lamplyft'],nar:['n_inst','n3stopp','drift','fasbyte','echog','arm'],skarm:['skarm','sprak','tid'],ansl:['wifi','mobil','komm'],sys:['utb','sdkort','sysinfo','instr']}
-  :{bev:['pumpar'],larm:['lg_bev'],ljus:['ljus1'],skarm:['skarm','sprak','tid'],ansl:['wifi','mobil'],sys:['sysinfo','instr']};
+  :{bev:['pumpar'],larm:['lg_bev'],ljus:['ljus1'],skarm:['skarm','sprak','tid'],ansl:['wifi','mobil'],sys:['hlogg','sysinfo','instr']};
  return (L[k]||[]).filter(Boolean).map(x=>R[x]);}
 // ---- Systemutbyggnad (användaren 2026-10-30): expansionsmoduler läggs till här så att de börjar prata med del 2.
 // "Ja AC-modul-solcell är en expansion,,, Menyn får nog heta Systemexpansion eller Systemutbyggnad … under den menyn ska det gå att
@@ -2260,6 +2270,38 @@ sida('larmlista',{namn:'Larm',plan:0,live:1,r(d){
  return h+'</div>'+B('alla','Kvittera alla','left:10px;width:180px;top:266px;height:44px',L.some(l=>l.borta&&!l.kvitt)?'':'av')+KLAR('left:330px;width:140px;top:266px;height:44px');
 },c(d,a,o){if(a==='flik'){d.lflik=+o.dataset.v;return;}const ok=l=>{l.kvitt=true;l.klar=true;l.kvTid=S.ms;if(l.kod==='E1'||l.kod==='E2')S.bev.P.forEach((b,i)=>{b.fas='vantar';bevNasta(i);});};
  if(a==='atg'){const k=o.dataset.v;return ruta(d,k+' '+LARMTEXT[k][0],LARMATG[k],[['@rstang','Stäng','spara']],{},{x:20,y:30});}if(a==='kv'){const l=aktivaLarm().find(x=>x.kod===o.dataset.v);if(l)ok(l);}if(a==='alla')aktivaLarm().filter(l=>l.borta).forEach(ok);}});
+// ---- Händelselogg del 1 (användaren 2026-12-14: "Vi måste kunna veta exakt vad som hänt eller inte hänt", "Ja egen sida", "Ja kör").
+// Allt bevattningen gör och inte gör, med orsak. 300 senaste, nyaste överst, sparas i kortets minne. Bara visning: styr ingenting.
+// Etiketter: P1, P2, STÅ, E1/E2 (röd), SKIP (inte gjort), OMST, TID, INST.
+const HL_MAX=300;
+function hlLogg(tag,t,info){const L=S.hlogg=S.hlogg||[];L.unshift({ms:S.ms,tag,t,info:info||''});if(L.length>HL_MAX)L.length=HL_MAX;}
+const hlGiv=()=>'övre '+(S.bev.hog?'våt':'torr')+', nedre '+(S.bev.lag?'torr':'våt');
+const hlMin=ms=>{const s=Math.max(0,Math.round(ms/1000)),m=Math.floor(s/60);return m+' min '+(s%60)+' s';};
+const hlTid=ms=>larmTid(ms);
+let hlF=null;   // förra läget som loggen jämför med
+function hlFolj(){const b=S.bev.P[0];if(!b)return;
+ const nu={fas:b.fas,t0:b.t0,nasta:b.nasta,hopp:b.hopp,kor:S.bev.kor,inst:JSON.stringify([b.iv,b.star,b.tl]),kv:S.larm.filter(l=>l.klar).length};
+ const f=hlF;hlF=nu;if(!f)return;
+ const g=S.ms-f.t0;
+ if(nu.kor!==f.kor)hlLogg('INST',nu.kor?'Bevattningen startad (START)':'Bevattningen stoppad (STOPP)',nu.kor?'nästa '+hlTid(b.nasta):'ingen bevattning förrän START');
+ if(nu.inst!==f.inst)hlLogg('INST','Bevattningens inställning ändrad','var '+b.iv[0]+' d '+b.iv[1]+' h '+b.iv[2]+' min · ståtid '+b.star[0]+' h '+b.star[1]+' min');
+ if(nu.hopp&&nu.hopp!==f.hopp)hlLogg('SKIP','Bevattningen gjordes inte',!bevISchema(b)?'utanför odlingsschemat · dag '+dagNu():'jorden är fuktig nog');
+ if(nu.fas==='vantar'&&f.fas==='vantar'&&nu.nasta-f.nasta>900000&&!nu.hopp&&S.ms-f.nasta>900000)hlLogg('SKIP','Missade bevattningar körs inte ikapp','nästa '+hlTid(nu.nasta));
+ if(nu.fas!==f.fas){const a=f.fas,z=nu.fas;
+  if(z==='fyller'&&(a==='vantar'||a==='ko'||a==='vantN'))hlLogg('P1','Pump 1 startade ('+(nu.nasta!==f.nasta&&S.ms>=f.nasta?'planerad':'manuell Vattna')+')',hlGiv());
+  else if(z==='star'&&a==='fyller'){hlLogg('P1','Pump 1 stannade · övre givaren våt','gick '+hlMin(g));hlLogg('STÅ','Ståtiden börjar',b.star[0]+' h '+b.star[1]+' min');}
+  else if(z==='tommer'&&a==='star')hlLogg('P2','Pump 2 startade · ståtiden slut',hlGiv());
+  else if(z==='tommer')hlLogg('P2','Pump 2 startade (manuell Töm)',hlGiv());
+  else if(z==='vantar'&&a==='tommer')hlLogg('P2',g>=TOM*60000-1?'Pump 2 klar · nedre givaren torr':'Tömningen stoppad','gick '+hlMin(g)+' · nästa '+hlTid(b.nasta));
+  else if(z==='vantar'&&(a==='fyller'||a==='star'))hlLogg('P1','Vattningen stoppad','vattnet står kvar i krukorna · nästa '+hlTid(b.nasta));
+  else if(z==='pausad')hlLogg(a==='tommer'?'E2':'E1',a==='tommer'?'Pump 2 tömde inte tanken':'Pump 1 fyllde inte tanken','gick '+hlMin(g)+' · bevattningen pausad');
+  else if(z==='vantar'&&a==='pausad')hlLogg('E1','Larmet kvitterat','nästa '+hlTid(b.nasta));}
+}
+sida('hlogg',{namn:'System › Händelselogg',plan:1,live:1,r(d){const L=S.hlogg||[];
+ let h=H('HÄNDELSELOGG','')+'<div class="lst" style="top:42px;height:214px">';
+ if(!L.length)h+='<div class="info" style="padding:20px 6px;font-size:14px">Inga händelser än.</div>';
+ L.forEach(x=>{const rod=x.tag==='E1'||x.tag==='E2';h+='<div class="prw" style="height:48px;background:var(--panel);border:1px solid var(--panel2)"><span class="chip" style="flex:none;width:44px;padding:3px 0;text-align:center'+(rod?';background:var(--err);color:var(--bg)':'')+'">'+x.tag+'</span><div style="flex:1;min-width:0"><div style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+x.t+'</div><div class="info" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+hlTid(x.ms)+(x.info?' · '+x.info:'')+'</div></div></div>';});
+ return h+(L.length?'<div class="info" style="padding:4px 6px 8px;font-size:12px">De senaste 300 händelserna</div>':'')+'</div>'+KLAR('left:330px;width:140px;top:266px;height:44px');}});   // texten sist i listan: nederst utan att hamna bakom navraden
 // ---- Koppla mobil (Fjärråtkomst, VPN-KRAV.md, användaren 2026-11-16: "ok,, låter bra", "ja") ----
 // QR-koden innehåller mobilens WireGuard-nyckel: visas bara på plats på skärmen, aldrig i mobilen eller fjärrvyn,
 // först efter bekräftelse (Avbryt framhävt) och i högst 60 s. Hem frågar en gång "Koppla mobil?".
@@ -3055,16 +3097,19 @@ function anlTick(){if(!anlRulle)anlRulle=setInterval(anlRulla,33);if(!anlSynlig(
   if(b.fas==='tommer'&&TT[i]==null)TT[i]={t:nu0,x:1,n:niva,nt:nu0,v:0,tom:TOM*60000/Math.max(1,S.fart)};
   let nT=nUt!=null?nUt:ef!=null?1:niva;
   if(TT[i]!=null){const T0=TT[i],ut=rL('p2')/ANL_V*1000,D=ut+(q('#anlSv'+i)?q('#anlSv'+i).getTotalLength():0)/ANL_V*1000,dt=nu0-T0.nt;
-   if(dt>0&&b.fas==='tommer'){const v=(T0.n-niva)/dt;if(v>0)T0.v=T0.v?T0.v*.8+v*.2:v;}if(b.fas==='tommer'){T0.n=niva;if(niva<=0&&T0.tom0==null)T0.tom0=nu0;}T0.nt=nu0;
+   if(dt>0&&b.fas==='tommer'){const v=(T0.n-niva)/dt;if(v>0)T0.v=T0.v?T0.v*.8+v*.2:v;}if(b.fas==='tommer'){T0.n=niva;if(niva<=0&&T0.tom0==null)T0.tom0=nu0;}else if(T0.tom0==null)T0.tom0=nu0;   /* tömningen slut = platsen tom (2026-12-15) */T0.nt=nu0;
    const kvar=b.fas==='tommer'&&niva>0?(T0.v>0?niva/T0.v:Math.max(0,T0.t+T0.tom-nu0)):0,E=(T0.tom0!=null?T0.tom0:nu0+kvar)+D;
    if(nu0-T0.t>=ut&&dt>0){const r=E-nu0;T0.x=r>dt?T0.x*(1-dt/r):0;}
    nT=T0.x;if(b.fas!=='tommer'&&!p2fl&&T0.x<=0)delete TT[i];}tot+=nT;(ANL.niva=ANL.niva||[])[i]=b.fas==='fyller'?niva:null;   /* jordSim väntar på vattnet (2026-11-28) */if(anlSatt('niva'+i,Math.round(niva*1000))){const e=q('#anlMvat'+i),h=niva*(+e.dataset.h||24);e.setAttribute('y',((+e.dataset.b||274)-h).toFixed(1));e.setAttribute('height',h.toFixed(1));}
   if(n>1){const on=b.fas==='fyller';if(anlSatt('gren'+i,on))g.classList.toggle('b'+i+'on',on);}
   // Tömning (användaren 2026-11-27): när platsen är tom avtar flödet från platsen mot pumpen i vattnets fart (ANL_V).
   // Pump 2 stannar när sista strecket nått pumpen. Inget vatten, ingen animering.
-  const tm=b.fas==='tommer',T=ANL.svans;if(!tm)delete T[i];else if(niva<=0&&T[i]==null)T[i]=performance.now();
+  // P2:s vatten rinner klart (användaren 2026-12-15 "P2s vatten synkar inte"): sedan 2026-12-14 slutar tömningen exakt när platsen är tom,
+  // så svansen startar vid övergången till vänta och P2 lyser tills sista vattnet nått pumpen. Bara bilden; pumplogiken i motor.js är oförändrad.
+  const T=ANL.svans,FF=ANL.fasF=ANL.fasF||{},slut=FF[i]==='tommer'&&b.fas!=='tommer';FF[i]=b.fas;if(slut&&T[i]==null)T[i]=performance.now();
+  const tm=b.fas==='tommer'||T[i]!=null;if(!tm)delete T[i];else if(niva<=0&&T[i]==null)T[i]=performance.now();
   const mp=q('#anlSv'+i);let klar=false;if(mp){const L=mp.getTotalLength(),sv=T[i]==null?0:Math.min(L,(performance.now()-T[i])/1000*ANL_V);klar=T[i]!=null&&sv>=L;mp.setAttribute('stroke-dasharray','0 '+sv.toFixed(1)+' '+Math.ceil(L+20));}
-  aktT[i]=tm&&!klar;if(anlSatt('tom'+i,aktT[i]))g.classList.toggle('t'+i+'on',aktT[i]);});
+  aktT[i]=tm&&!klar;if(klar&&b.fas!=='tommer')delete T[i];if(anlSatt('tom'+i,aktT[i]))g.classList.toggle('t'+i+'on',aktT[i]);});
  ANL.svansPagar=P.some((b,i)=>ANL.svans[i]!=null&&aktT[i]);
  const nv=Math.round(tot/n*1000);if(anlSatt('ntank',nv)){const nvE=q('#anlNvat'),h2=(.2+.7*(1-tot/n))*(+nvE.dataset.h||84);q('#anlNvat').setAttribute('y',((+nvE.dataset.b||288)-h2).toFixed(1));q('#anlNvat').setAttribute('height',h2.toFixed(1));const pc=q('#anlNprc');if(pc)pc.textContent='≈ '+Math.round((.2+.7*(1-tot/n))*100)+' %';}
  const fyll=P.some(b=>b.fas==='fyller'),tom=aktT.some(x=>x);
@@ -4748,10 +4793,11 @@ Fläkten kyler först	Fan cools first
 Varm uteluft	Warm outdoor air
 Sval uteluft	Cool outdoor air
 Tilluftsgivare	Supply air sensor
-Temperatur och fukt i fläktens intag. Då vet systemet direkt om uteluften kan kyla. En per rum.	Temperature and humidity at the fan intake. The system knows at once whether outdoor air can cool. One per room.
+Temperatur och fukt i fläktens intag. Då vet systemet direkt om uteluften kan kyla. En per fläkt som tar in uteluft.	Temperature and humidity at the fan intake. The system knows at once whether outdoor air can cool. One per fan that draws in outdoor air.
 AC:n tar över direkt när uteluften är för varm för att kyla.	The AC takes over at once when outdoor air is too warm to cool.
 Att fläkten först varvar upp i onödan en varm dag.	The fan speeding up for nothing on a warm day.
  · ute 	 · outdoor 
+Ute 	Outdoor 
 Temp	Temp
 Utan flödesgivare styrs fläkten på	Without airflow sensor the fan follows
 Fast varv	Fixed speed
