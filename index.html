@@ -1601,7 +1601,12 @@ sida('bev',{namn:'Bevattning',klocka:1,live:1,in(d){const uo=d.utanOdl;d.utanOdl
   if(andra)return ruta(d,'Stoppa '+platsNamn(i)+'?','Schemat för '+platsNamn(i)+' står still tills du trycker START igen. Pumpar som går för platsen stängs av. Andra platser fortsätter.',[['@rstang','Avbryt','spara'],['pstopp','Stoppa']],{pstopp:x=>{b.av=1;b.fas='vantar';toast(x,platsNamn(i)+' stoppad');}},{x:30,y:50});}
  if(a==='kor'&&S.bev.kor&&window.samlat&&samlat()&&S.lank3){const mitt=n3Aktiv();ruta(d,mitt?'Del 3 '+CYK[S.n.cyk][0].toLowerCase():'Bevattningen stoppas',mitt?'Bevattningen stoppas, så ingen mer näring behövs. Ska del 3 pausa och fortsätta vid nästa START, eller avsluta?':'Del 3 vilar nu. Paus: näringen väntar och fortsätter vid nästa START. Stopp: nästa START börjar med en ny mätning.',[['@rstang','Avbryt'],['n3s','Stopp'],['n3p','Paus','spara']],{n3p:x=>{n3Halt(0);bevAv();},n3s:x=>{n3Halt(1);bevAv();}},{x:30,y:50});return;}
  // Enkelfelsprincipen (användaren 2026-10-26: "1 knapptryck ska inte kunna avsluta något viktigt"): STOPP bekräftas alltid.
- if(a==='kor'&&S.bev.kor){ruta(d,'Stoppa bevattningen?','Schemat står still tills du trycker START igen. Pumpar som går stängs av.',[['@rstang','Avbryt','spara'],['bstopp','Stoppa']],{bstopp:x=>bevAv()},{x:30,y:50});return;}
+ // STOPP under pågående körning: tre val (användaren 2026-12-17: "den knappen behöver få en fråga innan man avbryter ett pågående
+ // bevattningsschema", "Ja, bygg det i demon först"). Avbryt framhävt till vänster, Stoppa schemat längst bort. Utan körning: två val.
+ if(a==='kor'&&S.bev.kor){const kor=['fyller','star','tommer'].includes(b.fas);
+  if(kor)ruta(d,'Stoppa hela bevattningsschemat?','En körning pågår. Bara stoppa körningen: pumpen stannar och schemat fortsätter. Stoppa schemat: allt står still tills du trycker START igen.',[['@rstang','Avbryt','spara'],['kstopp','Bara stoppa körningen'],['bstopp','Stoppa schemat']],{kstopp:x=>{b.fas='vantar';bevNasta(i);toast(x,'Körningen stoppad · schemat fortsätter');},bstopp:x=>bevAv()},{x:20,y:40});
+  else ruta(d,'Stoppa hela bevattningsschemat?','Schemat står still tills du trycker START igen. Pumpar som går stängs av.',[['@rstang','Avbryt','spara'],['bstopp','Stoppa schemat']],{bstopp:x=>bevAv()},{x:30,y:50});
+  return;}
  if(a==='kor'){S.bev.kor=!S.bev.kor;if(!S.bev.kor)S.bev.P.forEach(x=>{x.fas='vantar';});else S.bev.P.forEach((x,j)=>{x.av=0;bevNasta(j);});}
  // Andra trycket stoppar (användaren 2026-11-18: "klicka på knapparna en gång till för att stoppa det som valts"). Bekräftas,
  // Avbryt framhävt (enkelfelsprincipen). Bara stopp, ingen automatisk tömning (användaren 2026-11-18: "Manuellt läge är för att testköra så bara på och av en i taget").
@@ -2280,9 +2285,11 @@ const hlMin=ms=>{const s=Math.max(0,Math.round(ms/1000)),m=Math.floor(s/60);retu
 const hlTid=ms=>larmTid(ms);
 let hlF=null;   // förra läget som loggen jämför med
 function hlFolj(){const b=S.bev.P[0];if(!b)return;
- const nu={fas:b.fas,t0:b.t0,nasta:b.nasta,hopp:b.hopp,kor:S.bev.kor,inst:JSON.stringify([b.iv,b.star,b.tl]),kv:S.larm.filter(l=>l.klar).length};
+ const nu={fas:b.fas,t0:b.t0,nasta:b.nasta,hopp:b.hopp,kor:S.bev.kor,inst:JSON.stringify([b.iv,b.star,b.tl]),kv:S.larm.filter(l=>l.klar).length,ig:window.p2Igen?p2Igen(b):false};
  const f=hlF;hlF=nu;if(!f)return;
  const g=S.ms-f.t0;
+ // P2 tömmer igen (efterdränering) – som firmware (användaren 2026-12-15 "Ja, bygg 1–7", punkt 3)
+ if(f.ig&&!nu.ig)hlLogg('P2','Pump 2 tömde igen (1)','gick '+hlMin(S.ms-(b.dran+.2*60000))+' · vatten rann tillbaka från krukorna');
  if(nu.kor!==f.kor)hlLogg('INST',nu.kor?'Bevattningen startad (START)':'Bevattningen stoppad (STOPP)',nu.kor?'nästa '+hlTid(b.nasta):'ingen bevattning förrän START');
  if(nu.inst!==f.inst)hlLogg('INST','Bevattningens inställning ändrad','var '+b.iv[0]+' d '+b.iv[1]+' h '+b.iv[2]+' min · ståtid '+b.star[0]+' h '+b.star[1]+' min');
  if(nu.hopp&&nu.hopp!==f.hopp)hlLogg('SKIP','Bevattningen gjordes inte',!bevISchema(b)?'utanför odlingsschemat · dag '+dagNu():'jorden är fuktig nog');
@@ -6181,6 +6188,11 @@ Sallad lågt ljus	Lettuce low light
 Sallad	Lettuce
 Schema › Ändra schema	Schedule › Edit schedule
 Schemat står still tills du trycker START igen. Pumpar som går stängs av.	The schedule stays idle until you press START again. Running pumps are switched off.
+Stoppa hela bevattningsschemat?	Stop the whole irrigation schedule?
+En körning pågår. Bara stoppa körningen: pumpen stannar och schemat fortsätter. Stoppa schemat: allt står still tills du trycker START igen.	A run is in progress. Stop the run only: the pump stops and the schedule continues. Stop the schedule: everything stays idle until you press START again.
+Bara stoppa körningen	Stop the run only
+Stoppa schemat	Stop the schedule
+Körningen stoppad · schemat fortsätter	Run stopped · schedule continues
 Schemat är pausat	The schedule is paused
 Schema	Schedule
 Senaste dos	Last dose
