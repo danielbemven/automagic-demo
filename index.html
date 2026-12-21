@@ -3062,7 +3062,7 @@ function anlTick(){if(!anlRulle)anlRulle=setInterval(anlRulla,33);if(!anlSynlig(
  // "Bevattning: … ›" i en egen ruta mitt mellan loggan (slutar x 530) och klockrutan (börjar x 1023) (användaren 2026-12-04: "Separera dom 2
  // från varandra och lägg rutan för bevattning mellan klockan och Automagic"). Samma färger som klockrutan. Bredd efter texten, mäts varje
  // varv (dold bild ger 0, Safari mäter före typsnittet). Får inte plats texten (453 bred ruta) krymps teckenstorleken från 28. Klick → Översikt.
- {const g=q('#anlBevK');if(g){{g.style.display='';   /* även Del 2 (användaren 2026-12-04: "Del2 saknar ... Fixa den där också"), samma fotomått */const bt='Bevattning: '+bevKort()[0]+'  ›',e=q('#anlBevKT');if(anlSatt('bevk',bt))e.textContent=bt;
+ {const g=q('#anlBevK');if(g){{g.style.display='';   /* även Del 2 (användaren 2026-12-04: "Del2 saknar ... Fixa den där också"), samma fotomått *//* Knapptexter (användaren 2026-12-21: "Bevattning om (tid), Ståtid, Tömmer", "ja"): Väntar "Bevattning om X", står "Ståtid X", övriga faser bara fasen (Fyller, Tömmer …) utan "Bevattning:". Del 2: platsen först. */const ba=S.bev.P.find(x=>x.fas!=='vantar'),nb=bevKort();let bk;if(!ba)bk=S.bev.kor?'Nästa bevattning '+nb[0]:nb[0];else{const bi=S.bev.P.indexOf(ba),bg=Math.round((S.ms-ba.t0)/60000);bk=(S.bev.tva?platsNamn(bi)+' · ':'')+(ba.fas!=='star'?nb[0]:bg>=1&&bg<2?'Pump 1 fyller på (1)':'Ståtid '+langS((ba.star[0]*60+ba.star[1])*TIDF-bg));}const bt=bk+'  ›',e=q('#anlBevKT');if(anlSatt('bevk',bt))e.textContent=bt;
   const fs=parseFloat(e.style.fontSize)||28,tl=e.getComputedTextLength()*28/fs;if(tl){const f=Math.min(28,28*393/tl),w=Math.round(tl*f/28+60);if(anlSatt('bevkx',w+'|'+f.toFixed(1))){e.style.fontSize=f.toFixed(1)+'px';const r=q('#anlBevKR');r.setAttribute('x',(776.5-w/2).toFixed(1));r.setAttribute('width',w);}}}}}
  // AI-Arm (användaren 2026-12-04): statusruta lika hög som klockrutan (74), högst upp till höger i odlingen. Armen kräver Del 3;
  // Odlingen ritas i dag bara för Del 1 och Del 2, så här syns den gråad (Kräver Del 3). Utan tillvalet gråad (Tillval som inte är valt), utan modul i Systemutbyggnad "Ej ansluten". Klick → AI-Arm-sidan.
@@ -6115,6 +6115,10 @@ Provstarten är bekräftad på plats, så styrkortet styr aggregatet med den hä
 Pump 1 fyllde inte tanken på 30 minuter	Pump 1 did not fill the tank in 30 minutes
 Pump 1 fyller tills den övre nivågivaren känner vatten. Vattnet står en inställd tid, och sjunker nivån när krukorna fylls fyller pump 1 på igen. Pump 2 tömmer tillbaka tills den nedre givaren är torr och tömmer igen om vatten rinner tillbaka från krukorna (15 min efterdränering). Tidsläget är antingen ett fast intervall eller före soluppgången.	Pump 1 fills until the upper level sensor detects water. The water stands for a set time, and if the level drops as the pots fill, pump 1 tops up again. Pump 2 drains back until the lower sensor is dry and drains again if water runs back from the pots (15 min after-drain). Timing is either a fixed interval or before sunrise.
 Pump 1 fyller på (1) · nivån sjönk när krukorna fylldes	Pump 1 topping up (1) · the level dropped as the pots filled
+Pump 1 fyller på (1)	Pump 1 topping up (1)
+Tömning om	Draining in
+Nästa bevattning om	Next irrigation in
+Ståtid	Standing time
 Pump 2 tömmer igen (1) · vatten rann tillbaka från krukorna	Pump 2 draining again (1) · water ran back from the pots
 Efterdränering ·	After-drain ·
 kvar · pump 2 tömmer igen vid behov	left · pump 2 drains again if needed
