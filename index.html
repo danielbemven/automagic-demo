@@ -720,7 +720,7 @@ function bevText(b,i){
 // tvinga: Kalibrera nu efter frågan "Kalibrera ändå?" (2026-10-30) väntar inte på näringen.
 // P2 tömmer igen under efterdräneringen – samma villkor för text och driftbild (användaren 2026-12-15 "Ja, rätta demon")
 function p2Igen(b){if(b.fas!=='vantar'||!S.bev.kor||!b.dran)return false;const e=(S.ms-b.dran)/60000;return e>=.2&&e<.3;}
-function bevStarta(i,tvinga){const b=S.bev.P[i];b.hopp=0;b.dran=0;if(!tvinga&&window.naringHindrar&&naringHindrar()){b.fas='vantN';return;}if(S.bev.tva&&annanKor(i)){b.fas='ko';return;}b.fas='fyller';b.t0=S.ms;}
+function bevStarta(i,tvinga){const b=S.bev.P[i];b.man=0;b.hopp=0;b.dran=0;if(!tvinga&&window.naringHindrar&&naringHindrar()){b.fas='vantN';return;}if(S.bev.tva&&annanKor(i)){b.fas='ko';return;}b.fas='fyller';b.t0=S.ms;}
 function bevSim(){
  const n=platsN();
  for(let i=0;i<n;i++){const b=S.bev.P[i],g=(S.ms-b.t0)/60000;
@@ -732,10 +732,13 @@ function bevSim(){
   else if(b.fas==='vantN'&&!naringHindrar()){b.fas='fyller';b.t0=S.ms;}
   else if(b.fas==='fyller'&&g>=FYLL){b.fas='star';b.t0=S.ms;S.bev.hog=true;S.bev.lag=false;}
   else if(b.fas==='star'&&g>=(b.star[0]*60+b.star[1])*TIDF){b.fas='tommer';b.t0=S.ms;}
-  else if(b.fas==='tommer'&&g>=TOM){b.fas='vantar';b.dran=S.bev.kor?S.ms:0;S.bev.hog=false;S.bev.lag=true;if(window.bevForlustMatt)bevForlustMatt(S.bev.P.indexOf(b));if(window.returKlar)returKlar();}
+  else if(b.fas==='tommer'&&g>=TOM){b.fas='vantar';if(b.man)bevEfter(i);b.dran=S.bev.kor?S.ms:0;S.bev.hog=false;S.bev.lag=true;if(window.bevForlustMatt)bevForlustMatt(S.bev.P.indexOf(b));if(window.returKlar)returKlar();}
  }
 }
 function bevNasta(i){const b=S.bev.P[i];b.nasta=b.tl?foreStart(b):S.ms+bevPeriod(b);}
+// Efter en körning. b.man = valet i frågan vid Vattna/Tömma (användaren 2026-12-22): 1 = återgå till schema (planen ligger kvar,
+// passerade den under körningen räknas den som gjord), 2 = starta schema nu (räknas härifrån). 0 = vanlig körning, som förut.
+function bevEfter(i){const b=S.bev.P[i],kvar=b.man===1&&b.nasta>S.ms;b.man=0;if(!kvar)bevNasta(i);}
 
 // ===== Larm =====
 const LARMTEXT={
@@ -1604,7 +1607,7 @@ sida('bev',{namn:'Bevattning',klocka:1,live:1,in(d){const uo=d.utanOdl;d.utanOdl
  // STOPP under pågående körning: tre val (användaren 2026-12-17: "den knappen behöver få en fråga innan man avbryter ett pågående
  // bevattningsschema", "Ja, bygg det i demon först"). Avbryt framhävt till vänster, Stoppa schemat längst bort. Utan körning: två val.
  if(a==='kor'&&S.bev.kor){const kor=['fyller','star','tommer'].includes(b.fas);
-  if(kor)ruta(d,'Stoppa hela bevattningsschemat?','En körning pågår. Bara stoppa körningen: pumpen stannar och schemat fortsätter. Stoppa schemat: allt står still tills du trycker START igen.',[['@rstang','Avbryt','spara'],['kstopp','Bara stoppa körningen'],['bstopp','Stoppa schemat']],{kstopp:x=>{b.fas='vantar';bevNasta(i);toast(x,'Körningen stoppad · schemat fortsätter');},bstopp:x=>bevAv()},{x:20,y:40});
+  if(kor)ruta(d,'Stoppa hela bevattningsschemat?','En körning pågår. Bara stoppa körningen: pumpen stannar och schemat fortsätter. Stoppa schemat: allt står still tills du trycker START igen.',[['@rstang','Avbryt','spara'],['kstopp','Bara stoppa körningen'],['bstopp','Stoppa schemat']],{kstopp:x=>{b.fas='vantar';bevEfter(i);toast(x,'Körningen stoppad · schemat fortsätter');},bstopp:x=>bevAv()},{x:20,y:40});
   else ruta(d,'Stoppa hela bevattningsschemat?','Schemat står still tills du trycker START igen. Pumpar som går stängs av.',[['@rstang','Avbryt','spara'],['bstopp','Stoppa schemat']],{bstopp:x=>bevAv()},{x:30,y:50});
   return;}
  if(a==='kor'){S.bev.kor=!S.bev.kor;if(!S.bev.kor)S.bev.P.forEach(x=>{x.fas='vantar';});else S.bev.P.forEach((x,j)=>{x.av=0;bevNasta(j);});}
@@ -1615,11 +1618,20 @@ sida('bev',{namn:'Bevattning',klocka:1,live:1,in(d){const uo=d.utanOdl;d.utanOdl
  // Användaren 2026-11-28: "det är manuellt och du vet varför du trycker" – frågan bara när en tidkanal (schemat) är aktiv för platsen.
  // Utan schema startar den valda platsen direkt. Stopp-frågorna och skydden (tom tank, näringen inte klar) gäller som förut.
  // Användaren 2026-11-30 ("Båda"): frågan alltid, även utan schema – ett studs-/dubbeltryck från P2 startade Vattna på skärmen. Tom tank: ingen fråga, "Kan inte tömma" direkt.
+ // Medan schemat går: Återgå till schema eller Starta schema nu, som firmware i Del 1 (användaren 2026-12-22: "det ska komma en fråga när man
+ // manuellt vattnar eller tömmer,, återgå till schema eller Starta schema nu", "Ja, bygg i demon", "Ja, även Del 2"). Avbryt framhävt.
+ // Två platser: platsvalet nedan först, sedan frågan för den valda platsen (o.dataset.ok).
+ if((a==='vattna'||a==='tomma')&&(!S.bev.tva||o.dataset.ok)&&b.fas==='vantar'&&S.bev.kor&&!b.av&&!(a==='tomma'&&S.bev.lag)){const tom=a==='tomma';
+  const kor=m=>x=>{if(b.fas!=='vantar')return;const tomNu=()=>{b.fas='tommer';b.t0=S.ms;b.man=m;};
+   if(!tom){bevStarta(i);b.man=m;toast(x,m===1?'Vattnar nu · schemat fortsätter efteråt':'Vattnar nu · schemat börjar om efteråt');}
+   else if(window.naringHindrar&&naringHindrar())ruta(x,'Töm ändå?','Näringen är inte klar: '+naringText()+'. Pump 2 startar direkt om du väljer Töm.',[['@rstang','Avbryt','spara'],['tomh','Töm']],{tomh:y=>{if(b.fas==='vantar')tomNu();}},{x:30,y:50});
+   else tomNu();};
+  ruta(d,tom?'Tömma nu?':'Vattna nu?',(S.bev.tva?platsNamn(i)+' · ':'')+(tom?'Pump 2 tömmer':'Pump 1 fyller')+' krukorna nu.<br>Återgå till schema: nästa bevattning '+om(b.nasta-S.ms)+', som planerat.<br>Starta schema nu: schemat börjar om när '+(tom?'tömningen':'körningen')+' är klar.',[['@rstang','Avbryt','spara'],['mater','Återgå till schema'],['mny','Starta schema nu']],{mater:kor(1),mny:kor(2)},{x:20,y:40});return;}
  if((a==='vattna'||a==='tomma')&&!o.dataset.ok&&b.fas==='vantar'&&!(a==='tomma'&&S.bev.lag)){const tom=a==='tomma',tva=S.bev.tva,val=tva?[0,1].map(j=>['bvpl'+j,platsNamn(j)]):[['bvpl0',tom?'Töm':'Vattna']],fn={};
   val.forEach((v,j)=>fn[v[0]]=x=>{if(tva)S.bev.vald=j;SIDOR.bev.c(x,a,{dataset:{ok:1}});});
   ruta(d,tom?'Töm nu?':'Vattna nu?',(tom?'Pump 2 tömmer ':'Pump 1 fyller ')+(tva?'den plats du väljer.':'platsen.'),[['@rstang','Avbryt','spara'],...val],fn,{x:30,y:50});return;}
- if(a==='vattna'&&(b.fas==='fyller'||b.fas==='star')){ruta(d,'Stoppa vattningen?','Pump 1 stannar. Vattnet står kvar i krukorna.',[['@rstang','Avbryt','spara'],['vstopp','Stoppa']],{vstopp:x=>{b.fas='vantar';if(S.bev.kor)bevNasta(i);toast(x,'Vattningen stoppad');}},{x:30,y:50});return;}
- if(a==='tomma'&&b.fas==='tommer'){ruta(d,'Stoppa tömningen?','Pump 2 stannar. Vatten som inte hunnit tömmas står kvar i krukorna.',[['@rstang','Avbryt','spara'],['tstopp','Stoppa']],{tstopp:x=>{b.fas='vantar';if(S.bev.kor)bevNasta(i);toast(x,'Tömningen stoppad');}},{x:30,y:50});return;}
+ if(a==='vattna'&&(b.fas==='fyller'||b.fas==='star')){ruta(d,'Stoppa vattningen?','Pump 1 stannar. Vattnet står kvar i krukorna.',[['@rstang','Avbryt','spara'],['vstopp','Stoppa']],{vstopp:x=>{b.fas='vantar';if(S.bev.kor)bevEfter(i);toast(x,'Vattningen stoppad');}},{x:30,y:50});return;}
+ if(a==='tomma'&&b.fas==='tommer'){ruta(d,'Stoppa tömningen?','Pump 2 stannar. Vatten som inte hunnit tömmas står kvar i krukorna.',[['@rstang','Avbryt','spara'],['tstopp','Stoppa']],{tstopp:x=>{b.fas='vantar';if(S.bev.kor)bevEfter(i);toast(x,'Tömningen stoppad');}},{x:30,y:50});return;}
  if(a==='vattna'){bevStarta(i);toast(d,S.bev.kor&&!b.av?'Vattnar nu · schemat fortsätter efteråt':'Vattnar nu');/* schemadelen bara när schemat går (användaren 2026-11-18) */}
  if(a==='tomma'&&(b.fas==='fyller'||b.fas==='star')&&!d.tomOk){ruta(d,'Töm nu?','Bevattningen pågår. Vattnet töms tillbaka till tanken innan tiden har gått ut.',[['@rstang','Avbryt','spara'],['tomj','Töm']],{tomj:x=>{b.fas='tommer';b.t0=S.ms;}},{x:30,y:50});return;}
  if(a==='tomma'){if(S.bev.lag&&b.fas==='vantar')ruta(d,'Kan inte tömma','Tanken är redan tom – den nedre nivågivaren (J54) känner inget vatten. P2 startar inte, så att pumpen inte går torr.',[['@rstang','OK']],null,{x:30,y:60});
@@ -2256,7 +2268,7 @@ sida('larm1',{namn:'Larm',live:1,r(d){
  return h+'<div class="ab" style="left:0;right:0;top:56px;text-align:center;color:var(--err);font:600 40px Exo">!</div><div class="ab" style="left:20px;right:20px;top:112px;text-align:center;font-size:18px">Larmet är kvitterat. Vad vill du göra?</div><div class="info ab" style="left:20px;right:20px;top:170px;text-align:center;font-size:13px">Enligt schemat är nästa bevattning '+om(S.bev.P[0].nasta-S.ms)+'.</div>'+B('nu',tom?'Töm nu':'Vattna nu','left:12px;width:144px;top:242px;height:58px;font-size:15px')+B('nus',(tom?'Töm nu,':'Vattna nu,')+'<br>sedan schema','left:168px;width:144px;top:242px;height:58px;font-size:14px')+B('ater','Återgå till<br>schema','left:324px;width:144px;top:242px;height:58px;font-size:14px','spara');
 },c(d,a){const l=aktivaLarm()[0];if(!l)return;
  if(a==='kv'){l.kvitt=true;return;}
- l.klar=true;l.kvTid=S.ms;S.bev.P.forEach((b,i)=>{b.fas='vantar';bevNasta(i);});
+ l.klar=true;l.kvTid=S.ms;S.bev.P.forEach((b,i)=>{b.fas='vantar';if(a!=='ater')b.man=0;bevEfter(i);});
  if(a==='nu'||a==='nus'){if(l.kod==='E2'){S.bev.P[0].fas='tommer';S.bev.P[0].t0=S.ms;}else bevStarta(0);}
  nav(d,'hem');}});
 // Flikar Aktiva/Historik (användaren 2026-11-28: "När man klickar på ett Larm så man komma till en Larmlista där alla Larm syns och kan kvitteras,, även historik ska kunna väljas och läsas"). Historiken = de senaste 50 kvitterade larmen.
@@ -2273,7 +2285,7 @@ sida('larmlista',{namn:'Larm',plan:0,live:1,r(d){
  L.forEach(l=>{const t=LARMTEXT[l.kod][0],kan=l.borta&&!l.kvitt;
   h+='<div class="prw" style="height:48px;background:var(--panel);border:1px solid var(--panel2)"><span class="chip">'+l.kod+'</span><div style="flex:1;min-width:0"><div style="font-size:14px">'+(l.kod[0]==='N'&&del2(d)?'<span style="color:var(--mut);font-size:12px">Del 3 · </span>':'')+t+(LARMATG[l.kod]?' <span data-a="atg" data-v="'+l.kod+'" style="color:var(--acc);cursor:pointer;font-size:12px">Åtgärd ›</span>':'')+'</div><div class="info" style="color:'+(l.borta?'var(--mut)':'var(--err)')+'">'+(l.borta?(l.kvitt?'Kvitterat':'Har gått över'):'Aktivt – kvitteras när felet är borta')+'</div></div>'+(kan?'<div class="btn" data-a="kv" data-v="'+l.kod+'" style="width:110px;height:34px;font-size:14px">Kvittera</div>':'')+'</div>';});
  return h+'</div>'+B('alla','Kvittera alla','left:10px;width:180px;top:266px;height:44px',L.some(l=>l.borta&&!l.kvitt)?'':'av')+KLAR('left:330px;width:140px;top:266px;height:44px');
-},c(d,a,o){if(a==='flik'){d.lflik=+o.dataset.v;return;}const ok=l=>{l.kvitt=true;l.klar=true;l.kvTid=S.ms;if(l.kod==='E1'||l.kod==='E2')S.bev.P.forEach((b,i)=>{b.fas='vantar';bevNasta(i);});};
+},c(d,a,o){if(a==='flik'){d.lflik=+o.dataset.v;return;}const ok=l=>{l.kvitt=true;l.klar=true;l.kvTid=S.ms;if(l.kod==='E1'||l.kod==='E2')S.bev.P.forEach((b,i)=>{b.fas='vantar';bevEfter(i);});};
  if(a==='atg'){const k=o.dataset.v;return ruta(d,k+' '+LARMTEXT[k][0],LARMATG[k],[['@rstang','Stäng','spara']],{},{x:20,y:30});}if(a==='kv'){const l=aktivaLarm().find(x=>x.kod===o.dataset.v);if(l)ok(l);}if(a==='alla')aktivaLarm().filter(l=>l.borta).forEach(ok);}});
 // ---- Händelselogg del 1 (användaren 2026-12-14: "Vi måste kunna veta exakt vad som hänt eller inte hänt", "Ja egen sida", "Ja kör").
 // Allt bevattningen gör och inte gör, med orsak. 300 senaste, nyaste överst, sparas i kortets minne. Bara visning: styr ingenting.
@@ -6193,6 +6205,16 @@ Sallad	Lettuce
 Schema › Ändra schema	Schedule › Edit schedule
 Schemat står still tills du trycker START igen. Pumpar som går stängs av.	The schedule stays idle until you press START again. Running pumps are switched off.
 Stoppa hela bevattningsschemat?	Stop the whole irrigation schedule?
+Tömma nu?	Drain now?
+Pump 1 fyller krukorna nu.	Pump 1 fills the pots now.
+Pump 2 tömmer krukorna nu.	Pump 2 drains the pots now.
+Återgå till schema: nästa bevattning om	Back to schedule: next irrigation in
+som planerat	as planned
+Starta schema nu: schemat börjar om när körningen är klar.	Start schedule now: the schedule restarts when this run is done.
+Starta schema nu: schemat börjar om när tömningen är klar.	Start schedule now: the schedule restarts when draining is done.
+Återgå till schema	Back to schedule
+Starta schema nu	Start schedule now
+Vattnar nu · schemat börjar om efteråt	Watering now · the schedule restarts afterwards
 En körning pågår. Bara stoppa körningen: pumpen stannar och schemat fortsätter. Stoppa schemat: allt står still tills du trycker START igen.	A run is in progress. Stop the run only: the pump stops and the schedule continues. Stop the schedule: everything stays idle until you press START again.
 Bara stoppa körningen	Stop the run only
 Stoppa schemat	Stop the schedule
